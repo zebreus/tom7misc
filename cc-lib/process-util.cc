@@ -26,7 +26,10 @@ using namespace std;
 #endif
 
 #if ON_WINDOWS
+// For C++17, avoid conflicts with std::byte
+#  define byte win_byte_override
 # include <windows.h>
+#  undef byte
 #else
 # include <spawn.h>
 # include <sys/types.h>

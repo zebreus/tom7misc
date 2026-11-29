@@ -15,11 +15,6 @@
 using namespace std;
 
 static void TestGetOutput(const char *proc) {
-  #ifdef __MINGW64__
-  Print(stderr, "\n\nNote: "
-        ARED("This is known to fail on Windows") ".\n\n");
-  #endif
-
   {
     string cmd1 = std::format("{} -child", proc);
     Print("running self: [{}]\n", cmd1);
