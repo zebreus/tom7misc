@@ -17,6 +17,7 @@ struct ProcessUtil {
   // and return the exit status. On POSIX the environment is copied; note
   // that there is no thread-safe way to concurrently modify the environment!
   static int Spawn(std::string_view p, std::span<const std::string_view> args);
+  static int Spawn(std::string_view p, std::span<const std::string> args);
 
   // TODO: Fancier versions with options, like:
   //  - after some timeout, kill the process

@@ -87,6 +87,22 @@ static void TestFileSize(const char *argv0) {
   CHECK_OPT_VALUE(Util::FileSize(self), reference.size());
 }
 
+static void TestCopyFileBytes() {
+  std::string srcf = "util_test_deleteme_src.bin";
+  std::string dstf = "util_test_deleteme_dst.bin";
+  (void)Util::RemoveFile(srcf);
+  (void)Util::RemoveFile(dstf);
+  std::string_view contents = "This\xFFis\xA5the file.\n";
+  Util::WriteFile(srcf, contents);
+  CHECK(Util::ExistsFile(srcf));
+  CHECK(!Util::ExistsFile(dstf));
+  CHECK(Util::CopyFileBytes(srcf, dstf));
+  CHECK(Util::ExistsFile(srcf));
+  CHECK(Util::ExistsFile(dstf));
+  CHECK(Util::ReadFile(dstf) == contents);
+  Util::RemoveFile(srcf);
+  Util::RemoveFile(dstf);
+}
 
 // This test uses its source code as test data, so don't
 // mess with the lines that tell you to keep them, duh.
@@ -1124,6 +1140,8 @@ int main(int argc, char **argv) {
   TestNormalizeLines();
   TestMemMem();
   TestCase();
+
+  TestCopyFileBytes();
 
   TestPaths();
   TestDirPlus();

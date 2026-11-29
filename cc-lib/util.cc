@@ -1685,16 +1685,16 @@ bool Util::CopyFileBytes(std::string_view src, std::string_view dst) {
     x = (int)fread(buf, 1, BUF_SIZE, s);
     if (x > 0) {
       if ((signed)fwrite(buf, 1, x, d) < x) {
-        fclose(s);
-        fclose(d);
+        (void)fclose(s);
+        (void)fclose(d);
         return false;
       }
     }
   } while (x == BUF_SIZE);
 
-  fclose(s);
-  fclose(d);
-  return true;
+  bool oks = 0 == fclose(s);
+  bool okd = 0 == fclose(d);
+  return oks && okd;
 }
 
 string Util::BinaryDir(string_view argv0) {

@@ -1,6 +1,7 @@
 
 #include "process-util.h"
 
+#include <cerrno>
 #include <cstdio>
 #include <optional>
 #include <stdio.h>
@@ -98,11 +99,11 @@ void AppendWindowsQuotedArg(std::string_view arg, std::string *out) {
 #endif
 
 int ProcessUtil::Spawn(
-    std::string_view p, std::span<const std::string_view> args) {
+    std::string_view p, std::span<const std::string> args) {
 #if ON_WINDOWS
   std::string cmdline;
   AppendWindowsQuotedArg(p, &cmdline);
-  for (std::string_view arg : args) {
+  for (const std::string &arg : args) {
     cmdline.push_back(' ');
     AppendWindowsQuotedArg(arg, &cmdline);
   }
@@ -133,19 +134,15 @@ int ProcessUtil::Spawn(
   return got_code ? static_cast<int>(exit_code) : -1;
 
 #else
-  // POSIX. Need to copy the string views to C strings. Note that
-  // posix_spawnp wants `char *` even though it doesn't modify
-  // the strings, so our copies are mutable and we pass data()
-  // instead of c_str().
+  // POSIX.
   std::string prog(p);
-  std::vector<std::string> arg_strings;
+  // Note that posix_spawnp wants `char *` even though it doesn't
+  // modify the strings.
   std::vector<char *> argv;
-  arg_strings.reserve(args.size());
   argv.reserve(args.size() + 2);
-  argv.push_back(prog.data());
-  for (std::string_view sv : args) {
-    arg_strings.emplace_back(sv);
-    argv.push_back(arg_strings.back().data());
+  argv.push_back((char *)prog.c_str());
+  for (const std::string &s : args) {
+    argv.push_back((char *)s.c_str());
   }
   argv.push_back(nullptr);
 
@@ -156,12 +153,26 @@ int ProcessUtil::Spawn(
   }
 
   int status = 0;
-  if (waitpid(pid, &status, 0) == -1) {
-    return -1;
+  while (waitpid(pid, &status, 0) == -1) {
+    if (errno != EINTR) {
+      return -1;
+    }
   }
+
   if (WIFEXITED(status)) {
     return WEXITSTATUS(status);
   }
+
   return -1;
 #endif
+}
+
+int ProcessUtil::Spawn(
+    std::string_view p, std::span<const std::string_view> args) {
+  std::vector<std::string> arg_copies;
+  arg_copies.reserve(args.size());
+  for (const std::string_view s : args) {
+    arg_copies.emplace_back(s);
+  }
+  return Spawn(p, arg_copies);
 }
