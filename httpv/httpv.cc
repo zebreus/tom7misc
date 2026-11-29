@@ -1,6 +1,7 @@
 
 #include <arpa/inet.h>
 #include <fcntl.h>
+#include <grp.h>
 #include <netinet/in.h>
 #include <optional>
 #include <signal.h>
@@ -41,6 +42,7 @@
 #include "packet-writer.h"
 #include "randutil.h"
 #include "timer.h"
+#include "util.h"
 
 // Simple "reverse proxy" that tries to implement TLS 1.2.
 // (Very) Insecure. Incomplete. Inefficient.
@@ -903,7 +905,7 @@ struct Session {
             AbortConnection("Want exactly one host in SNI.");
             return;
           }
-          server_name = sni->hosts[0];
+          server_name = Util::lcase(sni->hosts[0]);
 
         } else if (const TLS::SessionTicket *st =
                    std::get_if<TLS::SessionTicket>(&ext)) {
@@ -1889,6 +1891,11 @@ struct Server {
         config.UID() == 0) {
       Print(ARED("Running as root!") "\n");
     } else {
+      if (setgroups(0, nullptr) != 0) {
+        perror("setgroups");
+        LOG(FATAL) << "Failed to leave groups.";
+      }
+
       if (setgid(config.GID()) != 0) {
         perror("setgid");
         LOG(FATAL) << "Failed to set group ID.";

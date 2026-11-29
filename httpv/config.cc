@@ -211,11 +211,11 @@ Config Config::Load() {
       current_host->cert_idx = current_cert;
       current_host->port = default_port;
       CHECK(!current_host->canonical.empty());
-      current_host->aliases.push_back(std::string(line));
+      current_host->aliases.push_back(Util::lcase(line));
 
     } else if (cmd == "alias") {
       CHECK(current_host.get() != nullptr) << "Need host first.";
-      std::string alias = std::string(line);
+      std::string alias = Util::lcase(line);
       {
         // Wildcards are allowed, but only if "*.hostname.etc"
         std::string_view a(alias);
@@ -354,7 +354,7 @@ const Config::Cert *Config::GetCert(int cert_idx) const {
 }
 
 const Config::HostConfig *Config::GetHost(int host_idx) const {
-  if (host_idx < 0 || (size_t)host_idx > all_hosts.size())
+  if (host_idx < 0 || (size_t)host_idx >= all_hosts.size())
     return nullptr;
   return all_hosts[host_idx].get();
 }
