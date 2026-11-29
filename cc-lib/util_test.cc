@@ -104,6 +104,39 @@ static void TestCopyFileBytes() {
   Util::RemoveFile(dstf);
 }
 
+static void TestRelocateFile() {
+  std::string srcf = "util_test_deleteme_src.bin";
+  std::string dst1f = "util_test_deleteme_dst1.bin";
+  // Importantly, test moving between filesystems (/tmp is usually tmpfs):
+  std::string dst2f = "/tmp/util_test_deleteme_dst2.bin";
+  (void)Util::RemoveFile(srcf);
+  (void)Util::RemoveFile(dst1f);
+  (void)Util::RemoveFile(dst2f);
+
+  std::string_view contents = "RELOCATE:This\xFFis\xA5the file.\n";
+  Util::WriteFile(srcf, contents);
+  CHECK(Util::ExistsFile(srcf));
+  CHECK(!Util::ExistsFile(dst1f));
+  CHECK(!Util::ExistsFile(dst2f));
+
+  CHECK(Util::RelocateFile(srcf, dst1f));
+  CHECK(!Util::ExistsFile(srcf));
+  CHECK(Util::ExistsFile(dst1f));
+  CHECK(Util::ReadFile(dst1f) == contents);
+
+  CHECK(Util::RelocateFile(dst1f, dst2f));
+  CHECK(!Util::ExistsFile(dst1f));
+  CHECK(Util::ExistsFile(dst2f));
+  CHECK(Util::ReadFile(dst2f) == contents);
+
+  CHECK(Util::RelocateFile(dst2f, srcf));
+  CHECK(!Util::ExistsFile(dst2f));
+  CHECK(Util::ExistsFile(srcf));
+  CHECK(Util::ReadFile(srcf) == contents);
+
+  Util::RemoveFile(srcf);
+}
+
 // This test uses its source code as test data, so don't
 // mess with the lines that tell you to keep them, duh.
 static void TestReadFiles(const char *argv0) {
@@ -1142,6 +1175,7 @@ int main(int argc, char **argv) {
   TestCase();
 
   TestCopyFileBytes();
+  TestRelocateFile();
 
   TestPaths();
   TestDirPlus();

@@ -1,7 +1,4 @@
 
-#include <cmath>
-#include <functional>
-#include <limits>
 #ifdef __APPLE__
 // fstat64 is deprecated; force fstat to be 64-bit
 #define _DARWIN_USE_64_BIT_INODE 1
@@ -10,6 +7,7 @@
 #include "util.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <bitset>
 #include <cassert>
@@ -24,6 +22,7 @@
 #include <format>
 #include <map>
 #include <optional>
+#include <random>
 #include <span>
 #include <string>
 #include <string_view>
@@ -32,6 +31,9 @@
 #include <unordered_set>
 #include <utility>
 #include <vector>
+#include <cmath>
+#include <functional>
+#include <limits>
 
 #include "base/print.h"
 #include "utf8.h"
@@ -1576,8 +1578,8 @@ bool Util::library_matches(char k, const string &s) {
 // Best-effort random filename generator. mkstemp opens the
 // file to prevent races, so it doesn't really work for the
 // RemoveFile need below.
-[[maybe_unused]]
-static string TempFile(std::string_view suffix) {
+static std::filesystem::path TempFile(std::filesystem::path dir,
+                                      std::string_view suffix) {
   [[maybe_unused]]
   static int seed = []() {
       # if WINDOWS
@@ -1598,14 +1600,14 @@ static string TempFile(std::string_view suffix) {
 
   static int tries = 0;
 
-  std::string filename;
+  std::filesystem::path filename;
 
   do {
-    filename = std::format("{}_{}_{}{}",
-                           tries, getpid(), Random(),
-                           suffix);
+    filename = dir / std::format("{}_{}_{}{}",
+                                 tries, getpid(), Random(),
+                                 suffix);
     tries++;
-  } while (Util::ExistsFile(filename));
+  } while (Util::ExistsFile(filename.string()));
 
   return filename;
 }
@@ -1624,7 +1626,10 @@ bool Util::RemoveFile(std::string_view filename) {
   // Windows is pickier about removing a file that's in use. We try
   // renaming it out of the way if it can't be unlinked.
   std::error_code ec;
-  std::string fname = TempFile(".deleteme");
+  // TODO: Should really get a temp file in the same directory as
+  // the source file!
+  std::filesystem::path dir(".");
+  std::filesystem::path fname = TempFile(dir, ".deleteme");
   std::filesystem::rename(p, fname, ec);
   if (ec == std::error_code{}) {
     // Attempt to remove the renamed file immediately. It's fine
@@ -1639,14 +1644,77 @@ bool Util::RemoveFile(std::string_view filename) {
 
 bool Util::RelocateFile(std::string_view src, std::string_view dst) {
   namespace fs = std::filesystem;
-  fs::path p1 = src;
-  fs::path p2 = dst;
+  const fs::path p1 = src;
+  const fs::path p2 = dst;
 
+  // First, try a simple rename. This is efficient and atomic
+  // when on the same filesystem.
   std::error_code error;
-  error.clear();
   fs::rename(p1, p2, error);
+  if (!error) {
+    return true;
+  }
 
-  return error == std::error_code{};
+  // We can try copy/rename/unlink if across filesystems, but
+  // otherwise errors are fatal.
+  if (error != std::errc::cross_device_link) {
+    return false;
+  }
+
+  // It also has to be a regular file (or symlink).
+  const fs::file_status st = fs::symlink_status(p1, error);
+  if (error) {
+    return false;
+  }
+  const bool is_symlink = fs::is_symlink(st);
+  if (!is_symlink && !fs::is_regular_file(st)) {
+    return false;
+  }
+
+  fs::path tmp = TempFile(p2.parent_path(), "relocate_tmp");
+
+  {
+    std::error_code err;
+    if (is_symlink) {
+      fs::copy_symlink(p1, tmp, err);
+    } else {
+      fs::copy_file(p1, tmp, fs::copy_options::none, err);
+    }
+
+    if (err) {
+      return false;
+    }
+  }
+
+  if (!is_symlink) {
+    // copy_file can be affected by umask and doesn't always copy mtime.
+    std::error_code meta_err;
+    fs::permissions(tmp, st.permissions(), fs::perm_options::replace, meta_err);
+
+    meta_err.clear();
+    auto mtime = fs::last_write_time(p1, meta_err);
+    if (!meta_err) {
+      fs::last_write_time(tmp, mtime, meta_err);
+    }
+  }
+
+  {
+    std::error_code err;
+    fs::rename(tmp, p2, err);
+    if (err) {
+      // Remove the copy if we were unable to rename it, and fail.
+      std::error_code err_ignored;
+      fs::remove(tmp, err_ignored);
+      return false;
+    }
+  }
+
+  // Move is incomplete if we can't remove the original location.
+  if (!fs::remove(p1, error) || error) {
+    // TODO: Consider removing the copy at the destination?
+    return false;
+  }
+  return true;
 }
 
 std::string Util::BackupFile(std::string_view src) {
