@@ -356,6 +356,10 @@ union-find_test.exe : union-find_test.o $(BASE) $(TEST_UTIL)
 	@$(CXX) $(CXXFLAGS) $^ -o $@
 	@echo -n "!"
 
+span-util_test.exe : span-util_test.o $(BASE) $(TEST_UTIL)
+	@$(CXX) $(CXXFLAGS) $^ -o $@
+	@echo -n "!"
+
 scope-exit_test.exe : scope-exit_test.o $(BASE) $(TEST_UTIL)
 	@$(CXX) $(CXXFLAGS) $^ -o $@
 	@echo -n "!"

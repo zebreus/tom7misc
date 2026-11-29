@@ -5,6 +5,8 @@
 #include <cstddef>
 #include <initializer_list>
 #include <span>
+#include <string_view>
+#include <string>
 
 template<class CA, class CB>
 constexpr inline bool SpanEq(const CA &a, const CB &b) {
@@ -40,5 +42,10 @@ struct Span {
  private:
   std::initializer_list<T> il;
 };
+
+// Template deduction guides let you construct span<string_view>
+// like Span{"hello"}, though it must be a homogenous initializer list.
+Span(std::initializer_list<const char *>) -> Span<std::string_view>;
+Span(std::initializer_list<const std::string>) -> Span<std::string_view>;
 
 #endif
