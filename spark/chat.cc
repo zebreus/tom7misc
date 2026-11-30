@@ -27,7 +27,7 @@
 #include "util.h"
 
 static constexpr std::string_view HOST = "10.0.0.34";
-static constexpr int PORT = 8080;
+static constexpr int PORT = 9931;
 
 using ReqMessage = Spark::ReqMessage;
 using ModelRequest = Spark::ModelRequest;
