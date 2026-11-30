@@ -3,6 +3,7 @@
 #include <fcntl.h>
 #include <grp.h>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <optional>
 #include <signal.h>
 #include <sys/epoll.h>
@@ -95,6 +96,17 @@ struct Connection {
       return;
     }
 
+    // The connection is buffered, so disable Nagle's algorithm
+    // to reduce latency.
+    int one = 1;
+    if (-1 == setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof (one))) {
+      // OK to continue either way, since this is just a performance
+      // tweak.
+      if (VERBOSE >= 1) {
+        perror("setsockopt(TCP_NODELAY)");
+      }
+    }
+
     idle_timer.Reset();
   }
 
@@ -124,6 +136,15 @@ struct Connection {
     return !send_buf.empty();
   }
 
+  // Enqueue data to be written. This always copies, but is better
+  // when writing small amounts of data where you know more is coming:
+  // It avoids additional TCP packets (TCP_NODELAY) or round trips (if
+  // Nagle is enabled).
+  void EnqueueWrite(std::span<const uint8_t> data) {
+    send_buf.Append(data);
+  }
+
+  // Write data, perhaps immediately.
   void Write(std::string_view str) {
     Write(std::span<const uint8_t>((const uint8_t *)str.data(), str.size()));
   }
@@ -139,9 +160,9 @@ struct Connection {
       }
     }
 
-    // If we blocked or didn't write the full buffer, enqueue it
-    // as normal.
-    send_buf.Append(data);
+    // If we blocked or didn't write the full buffer, enqueue it as
+    // normal.
+    EnqueueWrite(data);
   }
 
 
@@ -438,7 +459,7 @@ struct ClientConnection : public Connection {
     hdr[2] = version_minor;
     hdr[3] = (payload.size() >> 8) & 0xFF;
     hdr[4] = payload.size() & 0xFF;
-    Write(hdr);
+    EnqueueWrite(hdr);
     Write(payload);
   }
 
