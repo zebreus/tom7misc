@@ -277,6 +277,8 @@ TLS::ParseClientHello(PacketParser packet) {
     }
 
     case HEARTBEAT_EXT: {
+      // Must be exactly one byte.
+      if (len != 1) return std::nullopt;
       hello.extensions.emplace_back(HeartbeatExt{
           .mode = packet.W8(),
         });
@@ -339,6 +341,7 @@ std::optional<TLS::ServerHello> TLS::ParseServerHello(PacketParser packet) {
   while (!packet.empty()) {
     uint16_t type = packet.W16();
     uint16_t len = packet.W16();
+    if (!packet.OK()) return std::nullopt;
 
     switch (type) {
     case SESSION_TICKET_EXT: {
@@ -841,7 +844,7 @@ std::optional<std::span<const uint8_t>> TLS::DecryptRecord(
   }
 
   // Check padding.
-  for (size_t i = 0; i < num_pad + 1; i++) {
+  for (int i = 0; i < num_pad + 1; i++) {
     if (buffer[actual_length + i] != num_pad) {
       if (verbose_errors) {
         Print("Invalid padding.\n");
@@ -945,13 +948,12 @@ std::vector<uint8_t> TLS::MakeEncryptedRecord(
   record.W16(fragment_len);
   record.Bytes(iv);
 
-  const int enc_pos = record.size();
+  const size_t enc_pos = record.size();
   record.Bytes(content);
   record.Bytes(hmac);
   for (int i = 0; i < pad_len; i++)
     record.Byte(pad_len - 1);
-  CHECK(enc_len == record.size() - enc_pos);
-  CHECK(enc_pos + enc_len == record.size());
+  CHECK(enc_pos + (size_t)enc_len == record.size());
 
   // Encrypt in place.
   AES256::Ctx aes;
