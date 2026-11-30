@@ -18,6 +18,7 @@
 #include "multi-rsa.h"
 #include "pem.h"
 #include "util.h"
+#include "process-util.h"
 
 // Old keys archived here.
 #define OLD_KEYS "/etc/httpv/old-keys/"
@@ -108,27 +109,23 @@ static void Rekey(bool dry_run, std::string_view domain) {
 
     std::string tmpchain = TmpFile(std::format("{}.chain", host->canonical));
 
-    std::string cmd =
-      std::format(
-          "certbot certonly --agree-tos --manual "
-          "--manual-auth-hook /etc/letsencrypt/acme-dns-auth.py "
-          "--preferred-challenges dns "
-          "--csr \"{}\" "
-          "--chain-path \"{}\" "
-          "--cert-path \"{}\" "
-          "--fullchain-path \"{}\"",
-          csr_filename,
-          trash1,
-          trash2,
-          tmpchain);
+    std::vector<std::string> args = {
+      "certonly", "--agree-tos", "--manual",
+      "--manual-auth-hook", "/etc/letsencrypt/acme-dns-auth.py",
+      "--preferred-challenges", "dns",
+      "--csr", csr_filename,
+      "--chain-path", trash1,
+      "--cert-path", trash2,
+      "--fullchain-path", tmpchain,
+    };
 
     if (dry_run) {
-      Print(AWHITE("[dry run]") " Would run:\n"
-            AGREY("{}") "\n", cmd);
+      Print(AWHITE("[dry run]") " Would run certbot with:\n"
+            AGREY("{}") "\n", Util::Join(args, "|"));
       continue;
     }
 
-    int status = std::system(cmd.c_str());
+    int status = ProcessUtil::Spawn("certbot", args);
 
     CHECK(status == 0) << "Call to certbot failed.";
     CHECK(Util::ExistsFile(tmpchain)) << "certbot didn't write a "
@@ -139,15 +136,12 @@ static void Rekey(bool dry_run, std::string_view domain) {
                                      host->canonical,
                                      time(nullptr));
       // Move the old certificate file out of the way.
-      CHECK(0 == std::system(std::format("mv \"{}\" \"{}\"",
-                                         cert->file, bkup,
-                                         time(nullptr)).c_str()));
+      CHECK(Util::RelocateFile(cert->file, bkup));
       Print("Moved old certificate from {} to {}\n",
             cert->file, bkup);
     }
 
-    CHECK(0 == std::system(std::format("mv \"{}\" \"{}\"",
-                                       tmpchain, cert->file).c_str()));
+    CHECK(Util::RelocateFile(tmpchain, cert->file));
     Print("Wrote certificate at " AGREEN("{}") "\n", cert->file);
   }
 }

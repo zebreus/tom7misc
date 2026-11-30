@@ -16,6 +16,7 @@
 #include "crypt/pem.h"
 #include "crypt/tls.h"
 #include "csr.h"
+#include "process-util.h"
 #include "util.h"
 
 // Old certificates archived here.
@@ -97,7 +98,8 @@ static void Renew(bool dry_run, std::string_view domain) {
   int next_idx = 0;
   auto TmpFile = [&next_idx](std::string_view s) {
       // Create this lazily since we often don't need to do any renewing
-      // at all.
+      // at all. But if we do renew, we deliberately leave these in
+      // /tmp to aid with debugging.
       static std::string tmpdir = []{
           std::string d = "/tmp/httpv_renew_XXXXXX";
           CHECK(mkdtemp(d.data()) != nullptr) << "Can't create temporary "
@@ -154,13 +156,16 @@ static void Renew(bool dry_run, std::string_view domain) {
         const auto ko = TLS::GetPublicKey(cert_ders[0]);
         if (!ko.has_value()) {
           Print("  " ARED("(cert is malformed -- no key?)") "\n");
-          continue;
-        }
-        const auto &[n, e] = ko.value();
-        if (!BigInt::Eq(key->rsa.value().n, n) ||
-            !BigInt::Eq(key->rsa.value().e, e)) {
-          Print("  " ARED("Cert is for the wrong key") ".\n");
+          // If the certificate is malformed, we should try to
+          // renew it, since this could repair the situation.
           needs_renewal = true;
+        } else {
+          const auto &[n, e] = ko.value();
+          if (!BigInt::Eq(key->rsa.value().n, n) ||
+              !BigInt::Eq(key->rsa.value().e, e)) {
+            Print("  " ARED("Cert is for the wrong key") ".\n");
+            needs_renewal = true;
+          }
         }
       }
     }
@@ -182,27 +187,23 @@ static void Renew(bool dry_run, std::string_view domain) {
 
     std::string tmpchain = TmpFile(std::format("{}.chain", host->canonical));
 
-    std::string cmd =
-      std::format(
-          "certbot certonly --agree-tos --manual "
-          "--manual-auth-hook /etc/letsencrypt/acme-dns-auth.py "
-          "--preferred-challenges dns "
-          "--csr \"{}\" "
-          "--chain-path \"{}\" "
-          "--cert-path \"{}\" "
-          "--fullchain-path \"{}\"",
-          csr_filename,
-          trash1,
-          trash2,
-          tmpchain);
+    std::vector<std::string> args{
+      "certonly", "--agree-tos", "--manual",
+      "--manual-auth-hook", "/etc/letsencrypt/acme-dns-auth.py",
+      "--preferred-challenges", "dns",
+      "--csr", csr_filename,
+      "--chain-path", trash1,
+      "--cert-path", trash2,
+      "--fullchain-path", tmpchain
+    };
 
     if (dry_run) {
-      Print(AWHITE("[dry run]") " Would run:\n"
-            AGREY("{}") "\n", cmd);
+      Print(AWHITE("[dry run]") " Would run certbot with:\n"
+            AGREY("{}") "\n", Util::Join(args, "|"));
       continue;
     }
 
-    int status = std::system(cmd.c_str());
+    int status = ProcessUtil::Spawn("certbot", args);
 
     CHECK(status == 0) << "Call to certbot failed.";
     CHECK(Util::ExistsFile(tmpchain)) << "certbot didn't write a "
@@ -215,15 +216,12 @@ static void Renew(bool dry_run, std::string_view domain) {
                                      host->canonical,
                                      time(nullptr));
       // Move the old certificate file out of the way.
-      CHECK(0 == std::system(std::format("mv \"{}\" \"{}\"",
-                                         cert->file, bkup,
-                                         time(nullptr)).c_str()));
+      CHECK(Util::RelocateFile(cert->file, bkup));
       Print("Moved old certificate from {} to {}\n",
             cert->file, bkup);
     }
 
-    CHECK(0 == std::system(std::format("mv \"{}\" \"{}\"",
-                                       tmpchain, cert->file).c_str()));
+    CHECK(Util::RelocateFile(tmpchain, cert->file));
     Print("Wrote certificate at " AGREEN("{}") "\n", cert->file);
   }
 }

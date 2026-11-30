@@ -914,9 +914,14 @@ struct Session {
             return;
           }
           client_supports_tickets = true;
-          if (!st->ticket.empty()) {
+          if (IsValidSessionTicket(*st)) {
             // PERF should we be moving?
-            received_ticket = {st->ticket};
+            received_ticket = {*st};
+          } else {
+            // Allow continuing with normal handshake if the
+            // format is invalid (maybe it's from a different
+            // version).
+            received_ticket = std::nullopt;
           }
 
         } else if (const TLS::HeartbeatExt *h =
@@ -976,8 +981,8 @@ struct Session {
       for (int i = 0; i < 32; i++)
         shello.server_random[i] = server_random[i];
 
-      // session ids not supported, but we need to use the client's
-      // session id if we are using a session ticket.
+      // session ids are not supported, but we need to use the
+      // client's session id if we are using a session ticket.
       shello.session_id.clear();
       if (config.SupportSessionTickets() &&
           received_ticket.has_value()) {
@@ -1026,29 +1031,26 @@ struct Session {
       // the abbreviated handshake.
       if (config.SupportSessionTickets() &&
           received_ticket.has_value()) {
-        if (received_ticket.value().ticket.size() == 48) {
-          if (VERBOSE >= 1)
-            Print(AGREEN("Resuming session") " from ticket.\n");
-          memcpy(master_secret.data(),
-                 received_ticket.value().ticket.data(), 48);
+        CHECK(IsValidSessionTicket(received_ticket.value())) <<
+          "Bug: We only set received_ticket after checking that "
+          "it's the right length.";
 
-          DeriveKeys();
-          SendNewSessionTicket();
-          ChangeCipherAndFinish();
+        if (VERBOSE >= 1)
+          Print(AGREEN("Resuming session") " from ticket.\n");
+        memcpy(master_secret.data(),
+               received_ticket.value().ticket.data(),
+               MASTER_SECRET_BYTES);
 
-          // We sent all our messages, so compute the client's
-          // handshake validation hash.
-          ComputeClientHandshakeValidation();
+        DeriveKeys();
+        SendNewSessionTicket();
+        ChangeCipherAndFinish();
 
-          state = State::WAIT_CLIENT_CHANGE;
-          return;
+        // We sent all our messages, so compute the client's
+        // handshake validation hash.
+        ComputeClientHandshakeValidation();
 
-        } else {
-          // Allow continuing with normal handshake if the
-          // format is invalid (maybe it's from a different
-          // version).
-          received_ticket = std::nullopt;
-        }
+        state = State::WAIT_CLIENT_CHANGE;
+        return;
       }
 
       // Also ServerCertificate.
@@ -1286,12 +1288,16 @@ struct Session {
     TLS::NewSessionTicket nst;
     // Valid indefinitely.
     nst.ticket_lifetime_hint = 0x77777777;
-    nst.ticket.resize(master_secret.size());
-    memcpy(nst.ticket.data(), master_secret.data(), master_secret.size());
+    nst.ticket.resize(MASTER_SECRET_BYTES);
+    memcpy(nst.ticket.data(), master_secret.data(), MASTER_SECRET_BYTES);
 
     std::vector<uint8_t> p = TLS::SerializeNewSessionTicket(nst);
     RecordHandshake(p);
     client.SendTLSRecord(HANDSHAKE, 3, 3, p);
+  }
+
+  static bool IsValidSessionTicket(const TLS::SessionTicket &st) {
+    return st.ticket.size() == MASTER_SECRET_BYTES;
   }
 
   void ProcessStateWaitHandshakeFinish(TLSRecord &r) {
@@ -1776,6 +1782,8 @@ struct Session {
     }
   }
 
+  static constexpr size_t MASTER_SECRET_BYTES = 48;
+
   // Not owned.
   const Config &config;
 
@@ -1784,7 +1792,7 @@ struct Session {
   std::array<uint8_t, 32> client_random = {};
   std::array<uint8_t, 32> server_random = {};
   std::array<uint8_t, 48> client_pre_master_secret = {};
-  std::array<uint8_t, 48> master_secret = {};
+  std::array<uint8_t, MASTER_SECRET_BYTES> master_secret = {};
 
   // For RSA_WITH_AES_256_CBC_SHA:
   // MAC: SHA1 (20 bytes)
