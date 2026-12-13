@@ -24,6 +24,8 @@
 #include <consoleapi.h>
 #else
 // POSIX
+#include <cerrno>
+#include <poll.h>
 #include <termios.h>
 #include <unistd.h>
 #include <iostream>
@@ -72,21 +74,25 @@ struct ScopedRawMode {
 #elif defined(_POSIX_C_SOURCE)
 struct ScopedRawMode {
   ScopedRawMode() {
-    struct termios newt;
-    tcgetattr(STDIN_FILENO, &oldt);
-    newt = oldt;
-    newt.c_lflag &= ~(ICANON | ECHO);
-    tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+    if (isatty(STDIN_FILENO) && tcgetattr(STDIN_FILENO, &oldt) == 0) {
+      is_tty = true;
+      struct termios newt = oldt;
+      newt.c_lflag &= ~(ICANON | ECHO);
+      tcsetattr(STDIN_FILENO, TCSANOW, &newt);
+    }
   }
 
   ~ScopedRawMode() {
-    tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    if (is_tty) {
+      tcsetattr(STDIN_FILENO, TCSANOW, &oldt);
+    }
   }
 
   static constexpr bool ASYNCHRONOUS = true;
 
  private:
-  struct termios oldt;
+  bool is_tty = false;
+  struct termios oldt{};
   ScopedRawMode(ScopedRawMode &) = delete;
   ScopedRawMode &operator =(ScopedRawMode &) = delete;
 };
@@ -479,14 +485,29 @@ static void ReadThread(std::shared_ptr<ConsoleData> data) {
         read_byte = c;
       }
       #else
-
-      if (std::cin.readsome(&read_byte, 1) == 0) {
-        {
+      {
+        struct pollfd pfd{};
+        pfd.fd = STDIN_FILENO;
+        pfd.events = POLLIN;
+        int ret = poll(&pfd, 1, 10);
+        if (ret < 0) {
+          if (errno == EINTR) continue;
+          return;
+        }
+        if (ret == 0) {
           std::unique_lock<std::mutex> ul(data->m);
           if (data->should_die) return;
+          continue;
         }
-        std::this_thread::sleep_for(std::chrono::milliseconds(10));
-        continue;
+        ssize_t n = read(STDIN_FILENO, &read_byte, 1);
+        if (n < 0) {
+          if (errno == EINTR) continue;
+          return;
+        }
+        if (n == 0) {
+          // EOF
+          return;
+        }
       }
       #endif
 
