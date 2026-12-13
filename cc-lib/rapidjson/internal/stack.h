@@ -119,7 +119,7 @@ public:
          // Port note: There was undefined behavior here when stackTop_ was
          // nullptr. Fixed by subtracting the pointers rather than adding
          // a size to one.
-        if (RAPIDJSON_UNLIKELY(stackEnd_ - stackTop_ < sizeof(T) * count))
+        if (RAPIDJSON_UNLIKELY(static_cast<size_t>(stackEnd_ - stackTop_) < sizeof(T) * count))
             Expand<T>(count);
     }
 

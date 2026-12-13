@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <string>
 
+#include "ansi.h"
+#include "base/print.h"
 #include "base/logging.h"
 
 using std::string;
@@ -27,13 +29,19 @@ static void TestRapid() {
   const Value &c = document["c"];
   CHECK(c.IsArray());
   CHECK_EQ(2, c.Size());
+  std::vector<int> vs;
   for (const Value &v : c.GetArray()) {
     CHECK(v.IsInt());
-    printf("%d\n", v.GetInt());
+    vs.push_back(v.GetInt());
   }
+  CHECK(vs.size() == 2 && vs[0] == 3 && vs[1] == 4);
 }
 
 int main(int argc, char **argv) {
+  ANSI::Init();
+
   TestRapid();
+
+  Print("OK\n");
   return 0;
 }

@@ -100,7 +100,7 @@ base64_test.exe : base64.o base64_test.o $(BASE)
 randutil_test.exe : randutil_test.o $(BASE) $(TEST_UTIL)
 	$(CXX) $(CXXFLAGS) $^ $(BASE) -o $@
 
-json_test.exe : json_test.o $(BASE)
+json_test.exe : json_test.o $(BASE) $(TEST_UTIL)
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
 edit-distance_test.exe : edit-distance_test.o edit-distance.o $(BASE)
