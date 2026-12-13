@@ -584,7 +584,10 @@ static void TestPNGRGB() {
 
 static std::vector<uint8_t> StringVec(std::string_view s) {
   std::vector<uint8_t> v(s.size());
-  memcpy(v.data(), s.data(), s.size());
+  if (!s.empty()) {
+    // Need to avoid memcpy if data is actually nullptr.
+    memcpy(v.data(), s.data(), s.size());
+  }
   return v;
 }
 

@@ -1671,7 +1671,7 @@ bool Util::RelocateFile(std::string_view src, std::string_view dst) {
     return false;
   }
 
-  fs::path tmp = TempFile(p2.parent_path(), "relocate_tmp");
+  fs::path tmp = TempFile(p2.parent_path(), "_relocate_tmp");
 
   {
     std::error_code err;

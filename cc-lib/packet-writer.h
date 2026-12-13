@@ -8,6 +8,7 @@
 #ifndef _CC_LIB_PACKET_WRITER_H
 #define _CC_LIB_PACKET_WRITER_H
 
+#include <initializer_list>
 #include <span>
 #include <cstdint>
 #include <cstddef>
@@ -157,6 +158,10 @@ struct PacketWriter {
     }
     std::span buf = Buf(bs.size());
     memcpy(buf.data(), bs.data(), bs.size());
+  }
+
+  void Bytes(std::initializer_list<uint8_t> bs) {
+    Bytes(std::span<const uint8_t>(bs.begin(), bs.size()));
   }
 
   void Bytes(std::string_view str) {
