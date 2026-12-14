@@ -98,7 +98,7 @@ base64_test.exe : base64.o base64_test.o $(BASE)
 	$(CXX) $(CXXFLAGS) $^ -o $@
 
 randutil_test.exe : randutil_test.o $(BASE) $(TEST_UTIL)
-	$(CXX) $(CXXFLAGS) $^ $(BASE) -o $@
+	$(CXX) $(CXXFLAGS) $^ -o $@
 
 json_test.exe : json_test.o $(BASE) $(TEST_UTIL)
 	$(CXX) $(CXXFLAGS) $^ -o $@

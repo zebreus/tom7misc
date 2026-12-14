@@ -10,6 +10,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "ansi.h"
 #include "arcfour.h"
 #include "base/logging.h"
 #include "base/print.h"
@@ -81,6 +82,8 @@ static void TestShuffle(int n, double absolute_error) {
 }
 
 int main(int argc, char **argv) {
+  ANSI::Init();
+
   TestShuffleCornerCases();
   TestShuffle(2, 0.0005);
   TestShuffle(3, 0.0005);
@@ -88,4 +91,5 @@ int main(int argc, char **argv) {
   TestShuffleArray();
 
   Print("\nOK\n");
+  return 0;
 }

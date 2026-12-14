@@ -12,6 +12,9 @@
 static constexpr int OUTER = 10000;
 static constexpr int INNER = 1'000'000;
 
+// This does benchmark the deprecated one.
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+
 [[maybe_unused]]
 static void BenchSizeSIMD() {
   double total_sec = 0.0;
@@ -59,9 +62,9 @@ static void BenchSizeASM() {
 template<class BS>
 static void BenchByteSet(const char *which) {
   Timer timer;
-  constexpr int TIMES = 10'000'000;
+  constexpr uint64_t TIMES = 10'000'000;
 
-  for (int i = 0; i < TIMES; i++) {
+  for (uint64_t i = 0; i < TIMES; i++) {
     BS s;
     s.Add(i);
     s.Add(i * 151);
