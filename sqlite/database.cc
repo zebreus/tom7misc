@@ -299,7 +299,7 @@ RowImpl::~RowImpl() {
 
 struct DatabaseImpl : public Database {
 
-  std::unique_ptr<Query> ExecuteString(const std::string &q) override {
+  std::unique_ptr<Query> ExecuteString(std::string_view q) override {
     sqlite3_stmt *stmt = nullptr;
     int rc = 0;
 
@@ -321,7 +321,7 @@ struct DatabaseImpl : public Database {
   }
 
   template<class F>
-  void ExecuteAndCall(const std::string &q, const F &f) {
+  void ExecuteAndCall(std::string_view q, const F &f) {
     std::unique_ptr<Query> query = ExecuteString(q);
     while (std::unique_ptr<Row> row = query->NextRow()) {
       auto types = row->Types();
@@ -349,7 +349,7 @@ struct DatabaseImpl : public Database {
     }
   }
 
-  void ExecuteAndPrint(const std::string &q) override {
+  void ExecuteAndPrint(std::string_view q) override {
     ExecuteAndCall(q, [](const std::vector<std::string> &row) {
         for (const std::string &c : row) {
           Print("{} ", c);
@@ -358,7 +358,7 @@ struct DatabaseImpl : public Database {
       });
   }
 
-  std::vector<std::string> ExecuteToLines(const std::string &q) override {
+  std::vector<std::string> ExecuteToLines(std::string_view q) override {
     std::vector<std::string> lines;
     ExecuteAndCall(q, [&lines](const std::vector<std::string> &row) {
         lines.push_back(JoinStrings(row));
@@ -418,10 +418,10 @@ Database::Query::~Query() {}
 Database::Database() {}
 Database::~Database() {}
 
-std::unique_ptr<Database> Database::Open(const std::string &filename) {
+std::unique_ptr<Database> Database::Open(std::string_view filename) {
   std::unique_ptr<DatabaseImpl> ret(new DatabaseImpl);
 
-  int rc = sqlite3_open(filename.c_str(), &ret->db);
+  int rc = sqlite3_open(std::string(filename).c_str(), &ret->db);
   CHECK(rc == SQLITE_OK) << "Couldn't open database from " << filename << "\n"
                          << ErrString(rc);
   // Automatically sleep if busy.

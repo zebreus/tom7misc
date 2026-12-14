@@ -23,7 +23,7 @@ CXXFLAGS+=-O3 -I$(CC_LIB)
 
 
 CXXFLAGS+=-ffunction-sections -fdata-sections
-LFLAGS=-fuse-ld=lld -Wl,-Map=database.map
+# LFLAGS=-fuse-ld=lld -Wl,-Map=database.map
 
 CC_LIB_OBJECTS=$(CC_LIB)/util.o $(CC_LIB)/arcfour.o $(CC_LIB)/base/stringprintf.o $(CC_LIB)/base/logging.o $(CC_LIB)/ansi.o
 

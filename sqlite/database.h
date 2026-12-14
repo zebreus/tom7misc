@@ -2,18 +2,19 @@
 #ifndef _DATABASE_H
 #define _DATABASE_H
 
-#include <string>
-#include <memory>
-#include <vector>
-#include <optional>
 #include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <vector>
 
 // Simplified SQL-like database.
 // The interface is thread safe.
 struct Database {
   virtual ~Database();
 
-  static std::unique_ptr<Database> Open(const std::string &filename);
+  static std::unique_ptr<Database> Open(std::string_view filename);
 
 
   enum class ColType {
@@ -70,12 +71,12 @@ struct Database {
   // Note that the query may not take effect on the database until
   // the query object is destroyed! You can explicitly call Exhaust
   // if you want.
-  virtual std::unique_ptr<Query> ExecuteString(const std::string &q) = 0;
+  virtual std::unique_ptr<Query> ExecuteString(std::string_view q) = 0;
   // Usually for debugging. Unspecified output format.
-  virtual void ExecuteAndPrint(const std::string &q) = 0;
+  virtual void ExecuteAndPrint(std::string_view q) = 0;
 
   // Same, but outputting synchronously to a vector of lines.
-  virtual std::vector<std::string> ExecuteToLines(const std::string &q) = 0;
+  virtual std::vector<std::string> ExecuteToLines(std::string_view q) = 0;
 
  protected:
   Database();
