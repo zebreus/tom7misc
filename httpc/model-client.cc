@@ -41,9 +41,12 @@ static std::string_view InternalModelName(Model model) {
   case Model::GEMINI_BEST:
     // Tried and true, but likely just outdated now.
     // return "gemini-pro-latest";
-    // return "gemini-4-argon";
-    return "gemini-4-carbon";
-  case Model::GEMINI_MEDIUM: return "gemini-flash-latest";
+    return "gemini-4-neon";
+    // Actual best, but gets stuck in thinking loops on
+    // hard problems to the point of being unreliable
+    // (and expensive).
+    // return "gemini-4-carbon";
+  case Model::GEMINI_MEDIUM: return "gemini-4-hydrogen";
     // Careful: It doesn't work!
   case Model::GEMINI_FASTEST: return "gemini-flash-lite-latest";
   case Model::GEMINI_CHEAPEST: return "gemini-2.5-flash-lite";
@@ -721,8 +724,11 @@ struct ModelClientImpl : public ModelClient {
     std::string path =
       std::format("/v1beta/models/{}:streamGenerateContent", model_name);
 
+    // We rarely repeat the same question within 5 minutes, so
+    // avoid the 25% upcharge for writing cache.
     std::string payload =
-      std::format(R"({{"contents": [{{"parts": [{{"text": "{}"}}]}}])",
+      std::format("{{\"cacheControl\": { \"mode\": \"OFF\" }, "
+                  "\"contents\": [{{\"parts\": [{{\"text\": "{}"}}]}}])",
                   EscapeJS(prompt));
 
     // generationConfig.
