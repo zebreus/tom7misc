@@ -58,8 +58,7 @@ static std::string ConsultAs(
   client->SetLog(log);
   // Carbon has a problem where sometimes it exhausts its own
   // context thinking, ugh.
-  client->SetMaxTokens(8192);
-  client->SetThinkingBudget(16384);
+  client->SetTokenBudget(16384, 8192);
 
   std::string bg = MakeBackground(bgdocs);
 
@@ -88,12 +87,10 @@ mathematical toolbox would be most applicable? How would they
 formulate an attack? How could they reduce part of the problem to a
 known mathematical object or theorem? What stroke of insight from
 their particular expertise would cause the pieces to fall into place?
-Think carefully about the problem, and check your claims before
-relying on them.
 
 Provide the best overall idea, and a second idea if you have more than
-one promising one in mind. Also include an idea that is
-eyebrow-raising, off-the-wall, and provocative, but *just might work*.
+one promising one in mind. You are also encouraged to include an idea that
+is eyebrow-raising, off-the-wall, and provocative, but that *just might work*.
 Qualities of a good idea:
  * It is genuinely new, not repeating things we already know.
  * It makes an unexpected connection with pre-existing theorems or
@@ -114,8 +111,7 @@ However, the ideas are only useful if they are mathematically real,
 and can ultimately be made formal.
 
 Just output one paragraph per idea, using markdown with LaTeX or
-unicode for math, with no more than 400 words each. Check your
-work.
+unicode for math, with no more than 500 words each.
 
 Your markdown response:
 )",
@@ -139,8 +135,7 @@ static bool Consult(
   }
   client->SetVerbose(verbose);
   client->SetLog(log);
-  client->SetMaxTokens(16384);
-  client->SetThinkingBudget(32768);
+  client->SetTokenBudget(32768, 16384);
 
   std::string bg = MakeBackground(bgdocs);
 
@@ -234,6 +229,7 @@ static bool ConsultPersonas(
     "June Huh",
     "Leonhard Euler",
     "Emmy Noether",
+    "Aleksandr Danilovich Aleksandrov",
     "Grigori Perelman",
     "Andrew Wiles",
     "Maryam Mirzakhani",

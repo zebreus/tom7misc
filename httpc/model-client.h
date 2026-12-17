@@ -37,10 +37,9 @@ struct ModelClient {
   virtual void SetVerbose(int v) = 0;
   virtual void SetLog(bool log) = 0;
 
-  // Use nullopt for no limit. This may internally update the
-  // limit higher if unsupported.
-  virtual void SetMaxTokens(std::optional<int> max_tokens) = 0;
-  virtual void SetThinkingBudget(std::optional<int> max_tokens) = 0;
+  // Set explicit limits, though the result might still exceed the
+  // requested limits.
+  virtual void SetTokenBudget(int thinking_tokens, std::optional<int> output_tokens) = 0;
 
   virtual std::string Info() const = 0;
 

@@ -695,15 +695,15 @@ struct ModelClientImpl : public ModelClient {
     log = log_in;
   }
 
-  void SetMaxTokens(std::optional<int> max_tokens) override {
-    max_output_tokens = max_tokens;
-  }
-
-  void SetThinkingBudget(std::optional<int> max_tokens) override {
-    if (max_tokens.has_value()) {
-      thinking_budget = std::max(512, max_tokens.value());
+  void SetTokenBudget(int thinking_tokens,
+                      std::optional<int> output_tokens) override {
+    thinking_tokens = std::max(512, thinking_tokens);
+    thinking_budget = thinking_tokens;
+    if (output_tokens.has_value()) {
+      // Gemini API counts thinking tokens as tokens.
+      max_output_tokens = output_tokens.value() + thinking_tokens;
     } else {
-      thinking_budget = std::nullopt;
+      max_output_tokens = std::nullopt;
     }
   }
 
@@ -727,8 +727,8 @@ struct ModelClientImpl : public ModelClient {
     // We rarely repeat the same question within 5 minutes, so
     // avoid the 25% upcharge for writing cache.
     std::string payload =
-      std::format("{{\"cacheControl\": { \"mode\": \"OFF\" }, "
-                  "\"contents\": [{{\"parts\": [{{\"text\": "{}"}}]}}])",
+      std::format("{{\"cacheControl\": {{ \"mode\": \"OFF\" }}, "
+                  "\"contents\": [{{\"parts\": [{{\"text\": \"{}\"}}]}}])",
                   EscapeJS(prompt));
 
     // generationConfig.
@@ -970,8 +970,9 @@ struct TestModelClientImpl : public ModelClient {
     return "test-model";
   }
 
-  void SetMaxTokens(std::optional<int>) override {}
-  void SetThinkingBudget(std::optional<int>) override {}
+  void SetTokenBudget(int thinking_tokens,
+                      std::optional<int> output_tokens) override {
+  }
 
   std::string Infer(std::string_view prompt, int max_attempts) override {
     return fn(prompt);
