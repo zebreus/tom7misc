@@ -13,8 +13,8 @@
 
 // Byte queue (e.g. for buffered network I/O) that supports appending
 // to its end and removing from its beginning. It can grow to
-// arbitrary size, but avoids copying. It always represents the data
-// contiguously in memory.
+// arbitrary size, but tries to avoid copying. It always represents
+// the data contiguously in memory.
 struct ContiguousBuffer {
   explicit ContiguousBuffer(int initial_size = 16384) {
     allocated = initial_size;
