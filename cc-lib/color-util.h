@@ -2,6 +2,7 @@
 #define _CC_LIB_COLOR_UTIL_H
 
 #include <algorithm>
+#include <array>
 #include <cstdint>
 #include <initializer_list>
 #include <tuple>
@@ -146,6 +147,11 @@ struct ColorUtil {
   // TODO: Arrays of color values. A frequent thing I need
   // is "a bunch of distinct colors that look good on a
   // dark background."
+
+  // 16 distinct colors that look good on a black background.
+  // Full alpha. Order attempts to maximize their distinctness
+  // when a prefix is used. No greys.
+  static std::array<uint32_t, 16> PALETTE16_DARK;
 };
 
 

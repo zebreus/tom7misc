@@ -2,9 +2,34 @@
 #include "color-util.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <tuple>
 #include <cmath>
+
+std::array<uint32_t, 16> ColorUtil::PALETTE16_DARK = {
+  0xAA0000FF,
+  0x00AA00FF,
+  0x0000AAFF,
+  0xAA00AAFF,
+  0x00AAAAFF,
+  0xAAAA00FF,
+
+  0xFF0077FF,
+  0xFF7700FF,
+  0x00FF77FF,
+
+  0x77FF00FF,
+  0x0077FFFF,
+  0x7700FFFF,
+
+  0xFF77FFFF,
+  0x77FFFFFF,
+  0xFFFF77FF,
+
+  // ?
+  0x33FFAAFF,
+};
 
 // static
 std::tuple<float, float, float>

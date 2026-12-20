@@ -4,7 +4,7 @@
 #include <cstdint>
 #include <format>
 #include <stdio.h>
-#include <string>
+#include <unordered_set>
 
 #include "arcfour.h"
 #include "base/logging.h"
@@ -178,6 +178,18 @@ static void BenchLinearGradient() {
   out.Save("color-util-test-bench-lineargradient.png");
 }
 
+#define CHECK_DISTINCT(pal) do {                                    \
+    std::unordered_set<uint32_t> s;                                 \
+    for (uint32_t c : ColorUtil :: pal) {                           \
+      CHECK(!s.contains(c)) << std::format("Duplicate! {:08x}", c); \
+      s.insert(c);                                                  \
+    }                                                               \
+  } while (0)
+
+static void TestPalettes() {
+  CHECK_DISTINCT(PALETTE16_DARK);
+}
+
 int main () {
   BenchLinearGradient();
 
@@ -188,6 +200,8 @@ int main () {
   TestConvert();
 
   TestRGBToHSV();
+
+  TestPalettes();
 
   printf("OK\n");
   return 0;
