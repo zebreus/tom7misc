@@ -361,6 +361,33 @@
   ;; second tells it to include buffers already visible.
   (switch-to-buffer (other-buffer (current-buffer) t) nil t))
 
+(require 'dired)
+(require 'find-lisp)
+(defun replace-in-subtree (dir wildcards)
+  "Find files under DIR matching comma-separated WILDCARDS and mark them in Dired.
+WILDCARDS accepts glob patterns (e.g. \"*.cc, *.h\").
+Clears any prior marks and marks only the matching files."
+  (interactive
+   (list (read-directory-name "Directory: " default-directory default-directory t)
+         (read-string "Comma-separated wildcards (e.g. *.cc, *.h): ")))
+  (let* ((patterns (split-string wildcards "," t "[ \t\n\r]+"))
+         (regexp (if patterns
+                     (concat "\\(?:"
+                             (mapconcat #'wildcard-to-regexp patterns "\\|")
+                             "\\)")
+                   (user-error "No wildcards specified"))))
+
+    ;; Generate/refresh the Dired buffer listing only matching files in DIR
+    (find-lisp-find-dired dir regexp)
+
+    ;; Discard any prior marks (if the buffer was reused)
+    (dired-unmark-all-marks)
+
+    ;; Mark all listed matching files
+    (dired-mark-files-regexp ".*")
+    (goto-char (point-min))
+    (dired-goto-next-file)
+    (message "Files marked. `Q` to run `dired-do-query-replace-regexp`")))
 
 (global-set-key "\M-g" 'goto-line)
 (global-set-key "\C-x\C-d" 'dired)
