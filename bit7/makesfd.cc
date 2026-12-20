@@ -13,6 +13,7 @@
 #include <utility>
 #include <vector>
 
+#include "ansi.h"
 #include "base/logging.h"
 #include "base/print.h"
 #include "font-image.h"
@@ -44,7 +45,7 @@ static Config ParseAndCheckConfig(const std::string &cfgfile) {
   CHECK(config.charbox_width > 0) << "Config line charbox-width must be >0";
   CHECK(config.charbox_height > 0) << "Config line charbox-height must be >0";
 
-  CHECK(config.descent >= 0) << "Config line charbox-height must be >= 0";
+  CHECK(config.descent >= 0) << "Config line descent must be >= 0";
 
   CHECK(config.chars_across > 0);
   CHECK(config.chars_down > 0);
@@ -391,15 +392,12 @@ static TTF::Char Vectorize(const Glyph &glyph) {
   return ttf_char;
 }
 
-int main(int argc, char **argv) {
-  CHECK(argc == 3 || argc == 4) <<
-    "Usage: ./makesfd.exe config.cfg out.sfd [testpattern.png]\n";
-
-  const Config config = ParseAndCheckConfig(argv[1]);
+static void MakeSFD(std::string_view config_file,
+                    std::string_view sfd_file,
+                    std::string_view test_file) {
+  const Config config = ParseAndCheckConfig(config_file);
   if (VERBOSE)
-    Print("Converting from {}\n", argv[1]);
-  const string out_sfd = argv[2];
-  const string out_test_png = (argc > 3) ? argv[3] : "";
+    Print("Converting from {}\n", config_file);
 
   FontImage font_image(config);
   auto &unicode = font_image.unicode_to_glyph;
@@ -419,7 +417,7 @@ int main(int argc, char **argv) {
     }
   }
 
-  if (!out_test_png.empty()) {
+  if (!test_file.empty()) {
     const int BORDER = 2;
     const int output_height = config.charbox_height + config.extra_linespacing;
 
@@ -474,7 +472,7 @@ int main(int argc, char **argv) {
       }
     }
 
-    test.ScaleBy(3).Save(out_test_png);
+    test.ScaleBy(3).Save(test_file);
   }
 
   const double one_pixel = 1.0 / config.charbox_height;
@@ -527,7 +525,17 @@ int main(int argc, char **argv) {
   ttf_font.width = config.width;
 
   const string sfd = ttf_font.ToSFD();
-  Util::WriteFile(out_sfd, sfd);
+  Util::WriteFile(sfd_file, sfd);
+}
+
+int main(int argc, char **argv) {
+  ANSI::Init();
+  CHECK(argc == 3 || argc == 4) <<
+    "Usage: ./makesfd.exe config.cfg out.sfd [testpattern.png]\n";
+
+  const string out_test_png = (argc > 3) ? argv[3] : "";
+
+  MakeSFD(argv[1], argv[2], out_test_png);
 
   return 0;
 }

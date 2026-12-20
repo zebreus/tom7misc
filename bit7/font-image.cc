@@ -23,7 +23,7 @@
 
 using namespace std;
 
-static constexpr bool VERBOSE = true;
+static constexpr bool VERBOSE = false;
 
 // No stability guarantees for these codepoints. We should
 // consider not even outputting them in the TTFs. The purpose
@@ -71,6 +71,7 @@ Page Config::ParsePage(std::string_view p) {
   if (p == "bit7-math") return Page::BIT7_MATH;
   if (p == "bit7-sym1") return Page::BIT7_SYM1;
   if (p == "bit7-mathfonts") return Page::BIT7_MATHFONTS;
+  if (p == "bit7-math2") return Page::BIT7_MATH2;
   LOG(FATAL) << "Unknown page " << p;
 }
 
@@ -1100,6 +1101,7 @@ static PageInfo PageBit7Extended2() {
     {0, 16 * 3 - 6},
     {16 * 3, 5 * 16},
     {16 * 8, 16 * 8},
+    {32 * 8, 64},
   };
 
   info.codepoints = {
@@ -1320,6 +1322,8 @@ static PageInfo PageBit7Extended2() {
     0x1D4A, // (ᵊ) Modifier Letter Small Schwa
     0x1D4B, // (ᵋ) Modifier Letter Small Open E
     0x1D4C, // (ᵌ) Modifier Letter Small Turned Open E
+    // This one may be a double-storey "typographic g," as
+    // appropriate for the font. See also U+1DA2.
     0x1D4D, // (ᵍ) Modifier Letter Small G
     0x1D4E, // (ᵎ) Modifier Letter Small Turned I
     0x1D4F, // (ᵏ) Modifier Letter Small K
@@ -1372,12 +1376,79 @@ static PageInfo PageBit7Extended2() {
     0x1D7E, // (ᵾ) Latin Small Capital Letter U with Stroke
     0x1D7F, // (ᵿ) Latin Small Letter Upsilon with Stroke
 
-    // Free to a good home
 
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    // Phonetic extensions supplement
+
+    0x1D80, // (ᶀ) Latin Small Letter B with Palatal Hook
+    0x1D81, // (ᶁ) Latin Small Letter D with Palatal Hook
+    0x1D82, // (ᶂ) Latin Small Letter F with Palatal Hook
+    0x1D83, // (ᶃ) Latin Small Letter G with Palatal Hook
+    0x1D84, // (ᶄ) Latin Small Letter K with Palatal Hook
+    0x1D85, // (ᶅ) Latin Small Letter L with Palatal Hook
+    0x1D86, // (ᶆ) Latin Small Letter M with Palatal Hook
+    0x1D87, // (ᶇ) Latin Small Letter N with Palatal Hook
+    0x1D88, // (ᶈ) Latin Small Letter P with Palatal Hook
+    0x1D89, // (ᶉ) Latin Small Letter R with Palatal Hook
+    0x1D8A, // (ᶊ) Latin Small Letter S with Palatal Hook
+    0x1D8B, // (ᶋ) Latin Small Letter Esh with Palatal Hook
+    0x1D8C, // (ᶌ) Latin Small Letter V with Palatal Hook
+    0x1D8D, // (ᶍ) Latin Small Letter X with Palatal Hook
+    0x1D8E, // (ᶎ) Latin Small Letter Z with Palatal Hook
+    0x1D8F, // (ᶏ) Latin Small Letter A with Retroflex Hook
+    0x1D90, // (ᶐ) Latin Small Letter Alpha with Retroflex Hook
+    0x1D91, // (ᶑ) Latin Small Letter D with Hook and Tail
+    0x1D92, // (ᶒ) Latin Small Letter E with Retroflex Hook
+    0x1D93, // (ᶓ) Latin Small Letter Open E with Retroflex Hook
+    0x1D94, // (ᶔ) Latin Small Letter Reversed Open E with Retroflex Hook
+    0x1D95, // (ᶕ) Latin Small Letter Schwa with Retroflex Hook
+    0x1D96, // (ᶖ) Latin Small Letter I with Retroflex Hook
+    0x1D97, // (ᶗ) Latin Small Letter Open O with Retroflex Hook
+    0x1D98, // (ᶘ) Latin Small Letter Esh with Retroflex Hook
+    0x1D99, // (ᶙ) Latin Small Letter U with Retroflex Hook
+    0x1D9A, // (ᶚ) Latin Small Letter Ezh with Retroflex Hook
+    // more superscripts
+    0x1D9B, // (ᶛ) Modifier Letter Small Turned Alpha
+    0x1D9C, // (ᶜ) Modifier Letter Small C
+    0x1D9D, // (ᶝ) Modifier Letter Small C with Curl
+    0x1D9E, // (ᶞ) Modifier Letter Small Eth
+    0x1D9F, // (ᶟ) Modifier Letter Small Reversed Open E
+    0x1DA0, // (ᶠ) Modifier Letter Small F
+    // Not a rotated f!
+    0x1DA1, // (ᶡ) Modifier Letter Small Dotless J with Stroke
+    // This one is explicitly a single-storey "child's g"
+    0x1DA2, // (ᶢ) Modifier Letter Small Script G
+    0x1DA3, // (ᶣ) Modifier Letter Small Turned H
+    0x1DA4, // (ᶤ) Modifier Letter Small I with Stroke
+    0x1DA5, // (ᶥ) Modifier Letter Small Iota
+    0x1DA6, // (ᶦ) Modifier Letter Small Capital I
+    0x1DA7, // (ᶧ) Modifier Letter Small Capital I with Stroke
+    0x1DA8, // (ᶨ) Modifier Letter Small J with Crossed-Tail
+    0x1DA9, // (ᶩ) Modifier Letter Small L with Retroflex Hook
+    0x1DAA, // (ᶪ) Modifier Letter Small L with Palatal Hook
+    0x1DAB, // (ᶫ) Modifier Letter Small Capital L
+    0x1DAC, // (ᶬ) Modifier Letter Small M with Hook
+    0x1DAD, // (ᶭ) Modifier Letter Small Turned M with Long Leg
+    0x1DAE, // (ᶮ) Modifier Letter Small N with Left Hook
+    0x1DAF, // (ᶯ) Modifier Letter Small N with Retroflex Hook
+    0x1DB0, // (ᶰ) Modifier Letter Small Capital N
+    0x1DB1, // (ᶱ) Modifier Letter Small Barred O
+    0x1DB2, // (ᶲ) Modifier Letter Small Phi
+    0x1DB3, // (ᶳ) Modifier Letter Small S with Hook
+    0x1DB4, // (ᶴ) Modifier Letter Small Esh
+    0x1DB5, // (ᶵ) Modifier Letter Small T with Palatal Hook
+    0x1DB6, // (ᶶ) Modifier Letter Small U Bar
+    0x1DB7, // (ᶷ) Modifier Letter Small Upsilon
+    0x1DB8, // (ᶸ) Modifier Letter Small Capital U
+    0x1DB9, // (ᶹ) Modifier Letter Small V with Hook
+    0x1DBA, // (ᶺ) Modifier Letter Small Turned V
+    0x1DBB, // (ᶻ) Modifier Letter Small Z
+    0x1DBC, // (ᶼ) Modifier Letter Small Z with Retroflex Hook
+    0x1DBD, // (ᶽ) Modifier Letter Small Z with Curl
+    0x1DBE, // (ᶾ) Modifier Letter Small Ezh
+    0x1DBF, // (ᶿ) Modifier Letter Small Theta
+
+
+    // Free to a good home
 
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -2779,9 +2850,10 @@ static PageInfo PageBit7MathFonts() {
 static PageInfo PageBit7Math2() {
   PageInfo info;
   info.sections = {
-    {0, 16 * 2},
+    {0, 26},
+    {16 * 24 - (112 + 16), 16},
+    {16 * 24 - 112, 112},
   };
-
 
   info.codepoints = {
     0x2032,  // (′) Prime
@@ -2790,12 +2862,36 @@ static PageInfo PageBit7Math2() {
     0x2035,  // (‵) Reversed Prime
     0x2036,  // (‶) Reversed Double Prime
     0x2037,  // (‷) Reversed Triple Prime
-    -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1,
+
+    0x276C,  // (❬) Medium Left-Pointing Angle Bracket Ornament
+    0x276D,  // (❭) Medium Right-Pointing Angle Bracket Ornament
+    0x276E,  // (❮) Heavy Left-Pointing Angle Quotation Mark Ornament
+    0x276F,  // (❯) Heavy Right-Pointing Angle Quotation Mark Ornament
+    0x2770,  // (❰) Heavy Left-Pointing Angle Bracket Ornament
+    0x2771,  // (❱) Heavy Right-Pointing Angle Bracket Ornament
+
+    0x2722,  // (✢) Four Teardrop-Spoked Asterisk
+    0x2723,  // (✣) Four Balloon-Spoked Asterisk
+    0x2724,  // (✤) Heavy Four Balloon-Spoked Asterisk
+    0x2731,  // (✱) Heavy Asterisk
+    0x2736,  // (✶) Six pointed black star
+
+    0x273B,  // (✻) Teardrop-Spoked Asterisk
+    0x273C,  // (✼) Open Centre Teardrop-Spoked Asterisk
+    0x273D,  // (✽) Heavy Teardrop-Spoked Asterisk
+
+    0x29C9,  // (⧉) Two joined squares
+    0x2BBA,  // (⧉) Overlapping white squares
+    0x29E0,  // (⧠) Square with contoured outline
+    0x274F,  // (❏) Lower right drop-shadowed white square
+
+    0x2715,  // (✕) Muliplication X
+    0x2716,  // (✖) Heavy Muliplication X
+
+    -1, -1, -1, -1, -1, -1,
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
 
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
@@ -2810,14 +2906,129 @@ static PageInfo PageBit7Math2() {
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
     -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
-    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+    // Some combining characters used in e.g. Lean errors.
+
+    0x0335,  // (o̵) Combining short stroke overlay
+    0x0336,  // (o̶) Combining long stroke overlay
+
+    -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -1,
+
+    // Arrows.
+    0x2190,  // (←) Leftwards Arrow
+    0x2191,  // (↑) Upwards Arrow
+    0x2192,  // (→) Rightwards Arrow
+    0x2193,  // (↓) Downwards Arrow
+    0x2194,  // (↔) Left Right Arrow
+    0x2195,  // (↕) Up Down Arrow
+    0x2196,  // (↖) North West Arrow
+    0x2197,  // (↗) North East Arrow
+    0x2198,  // (↘) South East Arrow
+    0x2199,  // (↙) South West Arrow
+    0x219A,  // (↚) Leftwards Arrow with Stroke
+    0x219B,  // (↛) Rightwards Arrow with Stroke
+    0x219C,  // (↜) Leftwards Wave Arrow
+    0x219D,  // (↝) Rightwards Wave Arrow
+    0x219E,  // (↞) Leftwards Two Headed Arrow
+    0x219F,  // (↟) Upwards Two Headed Arrow
+    0x21A0,  // (↠) Rightwards Two Headed Arrow
+    0x21A1,  // (↡) Downwards Two Headed Arrow
+    0x21A2,  // (↢) Leftwards Arrow with Tail
+    0x21A3,  // (↣) Rightwards Arrow with Tail
+    0x21A4,  // (↤) Leftwards Arrow from Bar
+    0x21A5,  // (↥) Upwards Arrow from Bar
+    0x21A6,  // (↦) Rightwards Arrow from Bar
+    0x21A7,  // (↧) Downwards Arrow from Bar
+    0x21A8,  // (↨) Up Down Arrow with Base
+    0x21A9,  // (↩) Leftwards Arrow with Hook
+    0x21AA,  // (↪) Rightwards Arrow with Hook
+    0x21AB,  // (↫) Leftwards Arrow with Loop
+    0x21AC,  // (↬) Rightwards Arrow with Loop
+    0x21AD,  // (↭) Left Right Wave Arrow
+    0x21AE,  // (↮) Left Right Arrow with Stroke
+    0x21AF,  // (↯) Downwards Zigzag Arrow
+    0x21B0,  // (↰) Upwards Arrow with Tip Leftwards
+    0x21B1,  // (↱) Upwards Arrow with Tip Rightwards
+    0x21B2,  // (↲) Downwards Arrow with Tip Leftwards
+    0x21B3,  // (↳) Downwards Arrow with Tip Rightwards
+    0x21B4,  // (↴) Rightwards Arrow with Corner Downwards
+    0x21B5,  // (↵) Downwards Arrow with Corner Leftwards
+    0x21B6,  // (↶) Anticlockwise Top Semicircle Arrow
+    0x21B7,  // (↷) Clockwise Top Semicircle Arrow
+    0x21B8,  // (↸) North West Arrow to Long Bar
+    0x21B9,  // (↹) Leftwards Arrow to Bar Over Rightwards Arrow to Bar
+    0x21BA,  // (↺) Anticlockwise Open Circle Arrow
+    0x21BB,  // (↻) Clockwise Open Circle Arrow
+    0x21BC,  // (↼) Leftwards Harpoon with Barb Upwards
+    0x21BD,  // (↽) Leftwards Harpoon with Barb Downwards
+    0x21BE,  // (↾) Upwards Harpoon with Barb Rightwards
+    0x21BF,  // (↿) Upwards Harpoon with Barb Leftwards
+    0x21C0,  // (⇀) Rightwards Harpoon with Barb Upwards
+    0x21C1,  // (⇁) Rightwards Harpoon with Barb Downwards
+    0x21C2,  // (⇂) Downwards Harpoon with Barb Rightwards
+    0x21C3,  // (⇃) Downwards Harpoon with Barb Leftwards
+    0x21C4,  // (⇄) Rightwards Arrow Over Leftwards Arrow
+    0x21C5,  // (⇅) Upwards Arrow Leftwards of Downwards Arrow
+    0x21C6,  // (⇆) Leftwards Arrow Over Rightwards Arrow
+    0x21C7,  // (⇇) Leftwards Paired Arrows
+    0x21C8,  // (⇈) Upwards Paired Arrows
+    0x21C9,  // (⇉) Rightwards Paired Arrows
+    0x21CA,  // (⇊) Downwards Paired Arrows
+    0x21CB,  // (⇋) Leftwards Harpoon Over Rightwards Harpoon
+    0x21CC,  // (⇌) Rightwards Harpoon Over Leftwards Harpoon
+    0x21CD,  // (⇍) Leftwards Double Arrow with Stroke
+    0x21CE,  // (⇎) Left Right Double Arrow with Stroke
+    0x21CF,  // (⇏) Rightwards Double Arrow with Stroke
+    0x21D0,  // (⇐) Leftwards Double Arrow
+    0x21D1,  // (⇑) Upwards Double Arrow
+    0x21D2,  // (⇒) Rightwards Double Arrow
+    0x21D3,  // (⇓) Downwards Double Arrow
+    0x21D4,  // (⇔) Left Right Double Arrow
+    0x21D5,  // (⇕) Up Down Double Arrow
+    0x21D6,  // (⇖) North West Double Arrow
+    0x21D7,  // (⇗) North East Double Arrow
+    0x21D8,  // (⇘) South East Double Arrow
+    0x21D9,  // (⇙) South West Double Arrow
+    0x21DA,  // (⇚) Leftwards Triple Arrow
+    0x21DB,  // (⇛) Rightwards Triple Arrow
+    0x21DC,  // (⇜) Leftwards Squiggle Arrow
+    0x21DD,  // (⇝) Rightwards Squiggle Arrow
+    0x21DE,  // (⇞) Upwards Arrow with Double Stroke
+    0x21DF,  // (⇟) Downwards Arrow with Double Stroke
+    0x21E0,  // (⇠) Leftwards Dashed Arrow
+    0x21E1,  // (⇡) Upwards Dashed Arrow
+    0x21E2,  // (⇢) Rightwards Dashed Arrow
+    0x21E3,  // (⇣) Downwards Dashed Arrow
+    0x21E4,  // (⇤) Leftwards Arrow to Bar
+    0x21E5,  // (⇥) Rightwards Arrow to Bar
+    0x21E6,  // (⇦) Leftwards White Arrow
+    0x21E7,  // (⇧) Upwards White Arrow
+    0x21E8,  // (⇨) Rightwards White Arrow
+    0x21E9,  // (⇩) Downwards White Arrow
+    0x21EA,  // (⇪) Upwards White Arrow from Bar
+    0x21EB,  // (⇫) Upwards White Arrow On Pedestal
+    0x21EC,  // (⇬) Upwards White Arrow On Pedestal with Horizontal Bar
+    0x21ED,  // (⇭) Upwards White Arrow On Pedestal with Vertical Bar
+    0x21EE,  // (⇮) Upwards White Double Arrow
+    0x21EF,  // (⇯) Upwards White Double Arrow On Pedestal
+    0x21F0,  // (⇰) Rightwards White Arrow from Wall
+    0x21F1,  // (⇱) North West Arrow to Corner
+    0x21F2,  // (⇲) South East Arrow to Corner
+    0x21F3,  // (⇳) Up Down White Arrow
+    0x21F4,  // (⇴) Right Arrow with Small Circle
+    0x21F5,  // (⇵) Downwards Arrow Leftwards of Upwards Arrow
+    0x21F6,  // (⇶) Three Rightwards Arrows
+    0x21F7,  // (⇷) Leftwards Arrow with Vertical Stroke
+    0x21F8,  // (⇸) Rightwards Arrow with Vertical Stroke
+    0x21F9,  // (⇹) Left Right Arrow with Vertical Stroke
+    0x21FA,  // (⇺) Leftwards Arrow with Double Vertical Stroke
+    0x21FB,  // (⇻) Rightwards Arrow with Double Vertical Stroke
+    0x21FC,  // (⇼) Left Right Arrow with Double Vertical Stroke
+    0x21FD,  // (⇽) Leftwards Open-Headed Arrow
+    0x21FE,  // (⇾) Rightwards Open-Headed Arrow
+    0x21FF,  // (⇿) Left Right Open-Headed Arrow
   };
 
-  CHECK(info.codepoints.size() == 16 * 24);
+  CHECK(info.codepoints.size() == 16 * 24) << info.codepoints.size();
   return info;
 };
 

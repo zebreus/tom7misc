@@ -1,7 +1,7 @@
 
 all: default
 
-default : makegrid.exe testpattern.exe embedcc.exe testembed.exe makesfd.exe normalize.exe merge2x.exe reencode.exe fixedersys1x.sfd fixedersys2x.sfd fixedersyslight2x.sfd fixedersys2xbold.sfd dfx-snooty.sfd dfx-pasement.sfd dfx-wetar.sfd pacman.sfd getcodepoints.exe wikipedia-unicode.exe unicoderange.exe combining.exe
+default : makegrid.exe testpattern.exe embedcc.exe testembed.exe makesfd.exe normalize.exe merge2x.exe reencode.exe fixedersys1x.sfd fixedersys2x.sfd fixedersyslight2x.sfd fixedersys2xbold.sfd dfx-snooty.sfd dfx-pasement.sfd dfx-wetar.sfd pacman.sfd getcodepoints.exe wikipedia-unicode.exe unicoderange.exe combining.exe makepsf.exe
 
 # Not reinstall.exe by default since it only supports Windows and Mac.
 
@@ -47,8 +47,8 @@ HEADERS=$(filter-out embed9x9.h, $(wildcard *.h))
 	@echo -n "."
 
 # These need FontForge installed (see tottf.sh).
-# It's hard-coded for a windows installation. You can
-# just load the .sfd files and generate ttfs from the
+# It's hard-coded for a windows installation. Alternatively,
+# You can just load the .sfd files and generate ttfs from the
 # FontForge UI.
 ttf : FixederSys1x.ttf FixederSys2x.ttf FixederSysLight2x.ttf FixederSys2xBold.ttf
 
@@ -57,6 +57,8 @@ install : FixederSys1x.ttf FixederSys2x.ttf FixederSysLight2x.ttf FixederSys2xBo
 	./reinstall.exe FixederSys2x.ttf
 	./reinstall.exe FixederSysLight2x.ttf
 	./reinstall.exe FixederSys2xBold.ttf
+
+psf : fixedersys1x.psf fixedersys2x.psf fixedersyslight2x.psf
 
 makegrid.exe : makegrid.o font-image.o $(CCLIB_OBJECTS)
 	$(CXX) $(LFLAGS) $^ -o $@
@@ -78,6 +80,9 @@ testembed.exe : testembed.o $(CCLIB_OBJECTS)
 	$(CXX) $(LFLAGS) $^ -o $@
 
 makesfd.exe : makesfd.o font-image.o $(CCLIB_OBJECTS) $(CCLIB_FONT_OBJECTS)
+	$(CXX) $(LFLAGS) $^ -o $@
+
+makepsf.exe : makepsf.o font-image.o $(CCLIB_OBJECTS) $(CCLIB_FONT_OBJECTS)
 	$(CXX) $(LFLAGS) $^ -o $@
 
 normalize.exe : normalize.o font-image.o $(CCLIB_OBJECTS) $(CCLIB_FONT_OBJECTS)
@@ -125,6 +130,15 @@ FixederSysLight2x.ttf : fixedersyslight2x.sfd
 
 FixederSys2xBold.ttf : fixedersys2xbold.sfd
 	./tottf.sh $^ $@
+
+fixedersys1x.psf : fixedersys1x.cfg fixedersys1x.png makepsf.exe
+	./makepsf.exe $< $@
+
+fixedersys2x.psf : fixedersys2x.cfg fixedersys2x.png makepsf.exe
+	./makepsf.exe $< $@
+
+fixedersyslight2x.psf : fixedersyslight2x.cfg fixedersyslight2x.png makepsf.exe
+	./makepsf.exe $< $@
 
 normalize : normalize.exe fixedersys1x.png fixedersys2x.png fixedersyslight2x.png fixedersys2xbold.png
 	./normalize.exe fixedersys1x.cfg
