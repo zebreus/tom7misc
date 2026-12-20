@@ -117,7 +117,7 @@ lightness.exe : lightness.o $(CC_LIB_OBJECTS) $(CC_LIB_IMAGE)
 qrimage.exe : qrimage.o $(CC_LIB)/qr-code.o $(CC_LIB_OBJECTS) $(CC_LIB_IMAGE)
 	$(CXX) $^ -o $@ $(LFLAGS)
 
-uncolor.exe : uncolor.o $(CC_LIB)/ansi.o  $(CC_LIB_OBJECTS)
+uncolor.exe : uncolor.o $(CC_LIB_OBJECTS)
 	$(CXX) $^ -o $@ $(LFLAGS)
 
 clean :

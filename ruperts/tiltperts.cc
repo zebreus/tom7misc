@@ -652,7 +652,7 @@ struct TiltGPU {
 int main(int argc, char **argv) {
   ANSI::Init();
 
-  std::string poly_name = "snubcube";
+  std::string poly_name = "nopert_232";
 
   std::string seed_file;
   int batch_size = 256;
@@ -726,16 +726,10 @@ int main(int argc, char **argv) {
 
   if (!seed_file.empty()) {
     seeds = LoadSeedPoints(seed_file);
-    if (poly_name == "snubcube") {
-      poly_name = "nopert_229";
-    }
   }
 
 
   SolutionDB db;
-  if (poly_name == "229") {
-    poly_name = "nopert_229";
-  }
   Polyhedron target = db.AnyPolyhedronByName(poly_name);
 
   Print("Target polyhedron: " APURPLE("{}") " ({} vertices)\n",
@@ -747,10 +741,9 @@ int main(int argc, char **argv) {
         seed_sigma,
         batch_size * threads_per_pose);
 
-  TiltGPU solver(&db, target, batch_size, threads_per_pose, max_steps, dump_ptx, forward_diff, seeds, seed_sigma);
+  TiltGPU solver(&db, target, batch_size, threads_per_pose, max_steps,
+                 dump_ptx, forward_diff, seeds, seed_sigma);
   solver.Run(iters);
-
-
 
   delete cl;
   return 0;

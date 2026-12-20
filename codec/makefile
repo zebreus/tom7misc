@@ -1,4 +1,4 @@
-default : mov_test.exe mov-recorder_test.exe dump.exe testbed.exe catframes.exe
+default : dump.exe testbed.exe catframes.exe
 
 codec : codec.dll
 
@@ -19,16 +19,10 @@ codec.dll: codec.o
 %.o: %.cc *.h
 	$(CXX) $(CXXFLAGS) -c $< -o $@
 
-mov_test.exe : mov_test.o mov.o $(CC_LIB_OBJECTS)
-	$(CXX) $(EXE_LDFLAGS) $^ -o $@
-
 dump.exe : dump.o mov.o $(CC_LIB_OBJECTS)
 	$(CXX) $(EXE_LDFLAGS) $^ -o $@
 
 testbed.exe : testbed.o $(CC_LIB_OBJECTS)
-	$(CXX) $(EXE_LDFLAGS) $^ -o $@
-
-mov-recorder_test.exe : mov-recorder_test.o mov.o mov-recorder.o $(CC_LIB_OBJECTS)
 	$(CXX) $(EXE_LDFLAGS) $^ -o $@
 
 catframes.exe : catframes.o mov.o mov-recorder.o $(CC_LIB_OBJECTS)

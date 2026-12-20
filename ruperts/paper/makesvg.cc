@@ -5,11 +5,12 @@
 #include <string_view>
 
 #include "base/logging.h"
+#include "base/print.h"
 #include "base/stringprintf.h"
 #include "bounds.h"
 #include "geom/mesh.h"
-#include "image.h"
 #include "geom/polyhedra.h"
+#include "image.h"
 #include "textsvg.h"
 #include "util.h"
 #include "yocto-math.h"
@@ -51,7 +52,7 @@ static void SaveSVG(std::string_view infile, std::string_view outfile) {
   {
     double vol = MeshVolume(mesh);
     if (VERBOSE) {
-      printf("Volume %s: %.11g\n", std::string(infile).c_str(), vol);
+      Print("Volume {}: {:.11g}\n", infile, vol);
     }
     if (MeshVolume(mesh) < 0.0) {
       FlipNormals(&mesh);
@@ -73,7 +74,7 @@ static void SaveSVG(std::string_view infile, std::string_view outfile) {
   MeshView view;
   if (Util::ExistsFile(view_file)) {
     if (VERBOSE) {
-      printf("Loading view from %s.\n", view_file.c_str());
+      Print("Loading view from {}.\n", view_file);
     }
     view = MeshView::FromString(Util::ReadFile(view_file));
   }
@@ -94,19 +95,13 @@ static void SaveSVG(std::string_view infile, std::string_view outfile) {
       view.up_vector,
       /* inv_xz */ false));
 
-  mat4 persp = yocto::perspective_mat(view.fov, 1.0, view.near_plane, view.far_plane);
+  mat4 persp = yocto::perspective_mat(
+      view.fov, 1.0, view.near_plane, view.far_plane);
 
   mat4 mtx = persp;
 
   TransformMesh(f, &mesh);
   TransformMesh(mtx, &mesh);
-
-  /*
-  for (const vec3 &v : mesh.vertices) {
-    printf("  vertex: %.6g %.6g %.6g\n",
-           v.x, v.y, v.z);
-  }
-  */
 
   Bounds bounds;
   for (const vec3 &v : mesh.vertices) {
@@ -116,7 +111,7 @@ static void SaveSVG(std::string_view infile, std::string_view outfile) {
   bounds.AddMarginFrac(0.05);
 
   if (VERBOSE) {
-    printf("Bounds: min (%.11g, %.11g) max (%.11g, %.11g)\n",
+    Print("Bounds: min ({:.11g}, {:.11g}) max ({:.11g}, {:.11g})\n",
            bounds.MinX(), bounds.MinY(),
            bounds.MaxX(), bounds.MaxY());
   }
@@ -157,7 +152,7 @@ static void SaveSVG(std::string_view infile, std::string_view outfile) {
             });
 
   if (VERBOSE) {
-    printf("Sorted:\n");
+    Print("Sorted:\n");
     for (const auto &[a, b, c] : mesh.triangles) {
       CHECK(a >= 0 && b >= 0 && c >= 0);
       CHECK(a < mesh.vertices.size());
@@ -165,7 +160,7 @@ static void SaveSVG(std::string_view infile, std::string_view outfile) {
       CHECK(c < mesh.vertices.size());
       double avg =
         (mesh.vertices[a].z + mesh.vertices[b].z + mesh.vertices[c].z) / 3.0;
-      printf("  [%d,%d,%d] has avg z %.6f\n",
+      Print("  [{},{},{}] has avg z {:.6f}\n",
              a, b, c,
              avg);
     }
@@ -237,14 +232,14 @@ static void SaveSVG(std::string_view infile, std::string_view outfile) {
   std::string png_file = Util::Replace(outfile, ".svg", ".png");
   img.ScaleDownBy(PX).Save(png_file);
   if (VERBOSE) {
-    printf("Wrote %s\n", png_file.c_str());
+    Print("Wrote {}\n", png_file);
   }
 
   svg += TextSVG::Footer();
 
   Util::WriteFile(outfile, svg);
   if (VERBOSE) {
-    printf("Wrote %s\n", std::string(outfile).c_str());
+    Print("Wrote {}\n", outfile);
   }
 }
 

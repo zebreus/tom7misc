@@ -1,15 +1,25 @@
 
 #include <algorithm>
 #include <deque>
+#include <format>
+#include <memory>
+#include <mutex>
+#include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
 #include "ansi.h"
-#include "arcfour.h"
 #include "base/print.h"
+#include "color-util.h"
+#include "image.h"
 #include "inline-vector.h"
+#include "mov-recorder.h"
+#include "pcg.h"
 #include "randutil.h"
-#include "util.h"
+#include "status-bar.h"
+#include "threadutil.h"
+#include "periodically.h"
 
 // Simple "Secret Santa" with marbles:
 // Each player contributes two marbles. They know which marbles
@@ -49,7 +59,7 @@ struct RevealFixed : public RevealPolicy {
 // If the marbles are adjacent (modularly) then reveal the
 // first one.
 struct RevealNotAdjacent : public RevealPolicy {
-  std::string_view Name() const override { return "not-adjacent"; }
+  std::string_view Name() const override { return "not-adj"; }
   bool Reveal(const std::vector<Marble> &marbles, int idx1, int idx2) const override {
     bool adjacent = (idx1 + 1) % marbles.size() == idx2;
     int m1 = marbles[idx1];
@@ -62,9 +72,9 @@ struct RevealNotAdjacent : public RevealPolicy {
   }
 };
 
-// There are two gaps between marbles (considered modularly): The short
-// gap and the long gap. Consider the short gap. This reveals the marble
-// at the beginning of the short gap.
+// There are two gaps between marbles (considered modularly): The
+// short gap and the long gap. This reveals the marble at the
+// beginning of the short gap.
 struct RevealShort : public RevealPolicy {
   std::string_view Name() const override { return "short"; }
   bool Reveal(const std::vector<Marble> &marbles, int idx1, int idx2) const override {
@@ -81,11 +91,14 @@ struct RevealShort : public RevealPolicy {
       return m1 < 0;
     } else if (dist2 < dist1) {
       return m2 < 0;
+    } else {
+      // In a tie, choose arbitrarily.
+      return false;
     }
-    return false;
   }
 };
 
+// Same, but for
 struct RevealLong : public RevealPolicy {
   std::string_view Name() const override { return "long"; }
   bool Reveal(const std::vector<Marble> &marbles, int idx1, int idx2) const override {
@@ -197,7 +210,7 @@ struct AssignRepair : public AssignmentPolicy {
       int num_players,
       const std::vector<int> &marbles) const override {
 
-    // * Take the same "matching parenthesis" matching as above,
+    // Take the same "matching parenthesis" matching as above,
     // using the first rotation that never goes negative.
 
     // Edge between giver and receiver. A relative offset. Points
@@ -315,7 +328,7 @@ struct AssignRepair : public AssignmentPolicy {
             }
 
           } else {
-            // As above, but the swap with the candidate that
+            // As above, but swap with the candidate that
             // minimizes the two lengths after the swap.
             //   We could use:
             //     * The sum (this is just the candidate's length)
@@ -422,7 +435,7 @@ struct AssignRepair : public AssignmentPolicy {
 //
 // say failures(len, depth) is the number of distinct strings of
 // length 2*len that reach the given depth or higher. Then we have
-// a recurrence: ...
+// a recurrence: ... TODO: give to mathematician
 
 struct AssignFIFO : public AssignmentPolicy {
   std::string_view Name() const override { return "fifo"; }
@@ -467,14 +480,308 @@ struct AssignFIFO : public AssignmentPolicy {
   }
 };
 
+struct SimResult {
+  int valid = 0;
+  int self_recipient = 0;
+  int mutual_gift = 0;
+  int single_cycle = 0;
+};
 
+static SimResult SimulateOne(const RevealPolicy *rpolicy,
+                             const AssignmentPolicy *apolicy,
+                             int num_players,
+                             uint64_t seed,
+                             int num_rounds = 100000) {
+  PCG32 pcg(seed);
+  std::vector<int> marbles;
+
+  int valid_rounds = 0;
+  int self_recipient_rounds = 0;
+  int single_cycle_rounds = 0;
+  int mutual_gift_rounds = 0;
+
+  for (int p = 1; p <= num_players; p++) {
+    marbles.push_back(p);
+    marbles.push_back(-p);
+  }
+  for (int round = 0; round < num_rounds; round++) {
+    Shuffle(&pcg, &marbles);
+
+    for (int p = 1; p <= num_players; p++) {
+      InlineVector<int> v;
+      for (int i = 0; i < num_players * 2; i++) {
+        if (marbles[i] == p || marbles[i] == -p) {
+          v.push_back(i);
+        }
+      }
+
+      CHECK(v.size() == 2 && v[0] < v[1]) << "Bug";
+      if (rpolicy->Reveal(marbles, v[0], v[1])) {
+        std::swap(marbles[v[0]], marbles[v[1]]);
+      }
+    }
+
+    std::vector<std::pair<int, int>> assignment =
+      apolicy->GetAssignment(num_players, marbles);
+
+    std::vector<int> next_node(num_players + 1, 0);
+    bool has_self_recipient = false;
+    std::vector<int> in_degree(num_players + 1, 0);
+    std::vector<int> out_degree(num_players + 1, 0);
+    for (const std::pair<int, int> &edge : assignment) {
+      next_node[edge.first] = edge.second;
+      out_degree[edge.first]++;
+      in_degree[edge.second]++;
+      if (edge.first == edge.second) {
+        has_self_recipient = true;
+      }
+    }
+
+    bool is_valid = true;
+    for (int i = 1; i <= num_players; i++) {
+      if (in_degree[i] != 1 || out_degree[i] != 1) {
+        is_valid = false;
+        break;
+      }
+    }
+    if (is_valid) {
+      valid_rounds++;
+    }
+
+    if (has_self_recipient) {
+      self_recipient_rounds++;
+    }
+
+    int cycle_length = 0;
+    int current = 1;
+    while (current != 0 && cycle_length < num_players) {
+      current = next_node[current];
+      cycle_length++;
+      if (current == 1) {
+        break;
+      }
+    }
+    if (cycle_length == num_players && current == 1) {
+      single_cycle_rounds++;
+    }
+
+    bool has_mutual = false;
+    for (int i = 1; i <= num_players; i++) {
+      int recipient = next_node[i];
+      if (recipient != i && next_node[recipient] == i) {
+        has_mutual = true;
+        break;
+      }
+    }
+    if (has_mutual) {
+      mutual_gift_rounds++;
+    }
+  }
+
+  return SimResult{
+    .valid = valid_rounds,
+    .self_recipient = self_recipient_rounds,
+    .mutual_gift = mutual_gift_rounds,
+    .single_cycle = single_cycle_rounds,
+  };
+}
+
+static void SimulateAll() {
+
+  std::vector<std::unique_ptr<RevealPolicy>> rpolicies;
+  rpolicies.emplace_back(new RevealShort);
+  rpolicies.emplace_back(new RevealLong);
+  rpolicies.emplace_back(new RevealFixed);
+  rpolicies.emplace_back(new RevealNotAdjacent);
+
+  std::vector<std::unique_ptr<AssignmentPolicy>> apolicies;
+  apolicies.emplace_back(new AssignFIFO);
+  apolicies.emplace_back(new AssignParen);
+  apolicies.emplace_back(new AssignOrdered);
+  // This is indisistinguishable from FIFO in the plot
+  // apolicies.emplace_back(new AssignRepair);
+
+  struct LegendEntry {
+    std::string name;
+    uint32_t color = 0;
+    double mean_y = 0.0;
+  };
+
+  std::vector<LegendEntry> entries;
+  int max_legend_len = 0;
+  for (int r = 0; r < (int)rpolicies.size(); r++) {
+    for (int a = 0; a < (int)apolicies.size(); a++) {
+      const int idx = r * (int)apolicies.size() + a;
+      CHECK(idx < (int)ColorUtil::PALETTE16_DARK.size());
+      std::string name = std::format("{}+{}",
+                                     rpolicies[r]->Name(),
+                                     apolicies[a]->Name());
+      max_legend_len = std::max(max_legend_len, (int)name.size());
+      entries.push_back(LegendEntry{
+        .name = std::move(name),
+        .color = ColorUtil::PALETTE16_DARK[idx],
+      });
+    }
+  }
+
+  constexpr int LEGEND_PAD = 10;
+  constexpr int SWATCH_W = 24;
+  constexpr int SWATCH_H = 10;
+  constexpr int SWATCH_GAP = 10;
+  constexpr int LINE_GAP = 2;
+  constexpr int LINE_H = ImageRGBA::TEXT2X_HEIGHT + LINE_GAP;
+  constexpr int LEGEND_MARGIN = 16;
+
+  const int legend_w =
+      LEGEND_PAD * 2 + SWATCH_W + SWATCH_GAP +
+      max_legend_len * ImageRGBA::TEXT2X_WIDTH;
+
+  constexpr int WIDTH = 1920;
+  constexpr int HEIGHT = 1080;
+  ImageRGBA img(WIDTH, HEIGHT);
+  img.Clear32(0x000000FF);
+  std::mutex m;
+
+  constexpr int TOP = 32;
+  const int RIGHT = legend_w + LEGEND_MARGIN * 2;
+  constexpr int LEFT = 96;
+  constexpr int BOT = 52;
+
+  const int GRAPH_WIDTH = WIDTH - LEFT - RIGHT;
+  constexpr int GRAPH_HEIGHT = HEIGHT - BOT - TOP;
+
+  constexpr int FIRST_PLAYER_BUCKET = 1;
+
+  int64_t done = 0;
+
+  Periodically status_per(0.25);
+  StatusBar status(1);
+
+  const int PLAYER_BUCKETS = 29;
+
+  // Faint grey grid lines and Y-axis labels.
+  constexpr uint32_t GRID_COLOR = 0x333333FF;
+  for (int n = 0; n <= PLAYER_BUCKETS; n++) {
+    float fx = n / (float)PLAYER_BUCKETS;
+    int sx = LEFT + fx * GRAPH_WIDTH;
+    img.BlendLine32(sx, TOP, sx, TOP + GRAPH_HEIGHT, GRID_COLOR);
+  }
+
+  for (int pct = 0; pct <= 100; pct += 10) {
+    float fy = pct / 100.0f;
+    int sy = TOP + (1.0 - fy) * GRAPH_HEIGHT;
+    img.BlendLine32(LEFT, sy, LEFT + GRAPH_WIDTH, sy, GRID_COLOR);
+
+    std::string label = std::format("{}%", pct);
+    int tx = LEFT - 8 - (int)label.size() * ImageRGBA::TEXT2X_WIDTH;
+    int ty = sy - ImageRGBA::TEXT2X_HEIGHT / 2;
+    img.BlendText2x32(tx, ty, 0xFFFFFFFF, label);
+  }
+
+  MovRecorder rec("plot-animate.mov", WIDTH, HEIGHT);
+
+  // Now simulate all combinations and plot them.
+  ParallelComp3D(
+      rpolicies.size(),
+      apolicies.size(),
+      PLAYER_BUCKETS,
+      [&](int r, int a, int n) {
+        const std::unique_ptr<RevealPolicy> &rpolicy = rpolicies[r];
+        const std::unique_ptr<AssignmentPolicy> &apolicy = apolicies[a];
+        const int idx = r * apolicies.size() + a;
+        CHECK(idx < 16);
+        uint32_t color = ColorUtil::PALETTE16_DARK[idx] & 0xFFFFFF22;
+
+        uint64_t seed = idx * 0xBEEEEF + n;
+
+        const int num_players = FIRST_PLAYER_BUCKET + n;
+
+        const int ROUNDS_EACH = 2048;
+        const int BUCKETS = 64;
+        double sum_fy = 0.0;
+        for (int b = 0; b < BUCKETS; b++) {
+          seed *= 0xDECADE;
+          seed++;
+          SimResult res = SimulateOne(rpolicy.get(), apolicy.get(),
+                                      num_players, seed, ROUNDS_EACH);
+          // as "error", reducing
+          float fy = res.self_recipient / (float)ROUNDS_EACH;
+          sum_fy += fy;
+          float fx = n / (float)PLAYER_BUCKETS;
+
+          int sx = LEFT + fx * GRAPH_WIDTH;
+          int sy = TOP + (1.0 - fy) * GRAPH_HEIGHT;
+
+          // img.BlendFilledCircle32(sx, sy, 12, color);
+          {
+            MutexLock ml(&m);
+            img.BlendRect32(sx, sy - 2, 16, 4, color);
+          }
+        }
+
+        {
+          MutexLock ml(&m);
+          rec.AddFrame(img);
+          if (n == PLAYER_BUCKETS - 1) {
+            entries[idx].mean_y = sum_fy / BUCKETS;
+          }
+          done++;
+          status_per.RunIf([&]{
+              status.Progress(
+                  done,
+                  rpolicies.size() * apolicies.size() * PLAYER_BUCKETS,
+                  "MARBLES");
+            });
+        }
+      }, 8);
+
+  for (int n = 0; n < PLAYER_BUCKETS; n++) {
+    float fx = n / (float)PLAYER_BUCKETS;
+    int sx = LEFT + fx * GRAPH_WIDTH;
+    img.BlendText2x32(sx, HEIGHT - BOT + 16, 0xFFFFFFFF,
+                      std::format("{}", FIRST_PLAYER_BUCKET + n));
+  }
+
+  // Legend to the right of the plot, ordered top-to-bottom by mean
+  // value in the last bucket.
+  {
+    std::sort(entries.begin(), entries.end(),
+              [](const LegendEntry &a, const LegendEntry &b) {
+                if (a.mean_y != b.mean_y) return a.mean_y > b.mean_y;
+                return a.name < b.name;
+              });
+
+    const int box_w = legend_w;
+    const int box_h =
+        LEGEND_PAD * 2 + (int)entries.size() * LINE_H - LINE_GAP;
+    const int box_x = LEFT + GRAPH_WIDTH + LEGEND_MARGIN;
+    const int box_y = TOP;
+
+    img.BlendRect32(box_x, box_y, box_w, box_h, 0x000000CC);
+    img.BlendBox32(box_x, box_y, box_w, box_h, 0x666666FF, 0x66666688);
+
+    for (int i = 0; i < (int)entries.size(); i++) {
+      const LegendEntry &entry = entries[i];
+      const int row_y = box_y + LEGEND_PAD + i * LINE_H;
+      const int swatch_x = box_x + LEGEND_PAD;
+      const int swatch_y =
+          row_y + (ImageRGBA::TEXT2X_HEIGHT - SWATCH_H) / 2;
+      img.BlendRect32(swatch_x, swatch_y, SWATCH_W, SWATCH_H, entry.color);
+
+      const int text_x = swatch_x + SWATCH_W + SWATCH_GAP;
+      img.BlendText2x32(text_x, row_y, entry.color, entry.name);
+    }
+  }
+
+  img.Save("plots.png");
+}
+
+// Old, single algorithm with multiple columns.
+[[maybe_unused]]
 static void Simulate() {
-  ArcFour rc("marbles");
-
   // Configure the algorithm.
   std::unique_ptr<RevealPolicy> rpolicy(new RevealShort);
   std::unique_ptr<AssignmentPolicy> apolicy(new AssignFIFO);
-
 
   Print("Reveal: {}\tAssign: {}\n",
         rpolicy->Name(),
@@ -483,109 +790,26 @@ static void Simulate() {
   // output in TSV format
   Print("players\tvalid\tself recpt.\tmutual gift\tsingle cycle\n");
 
+  constexpr int ROUNDS = 1000000;
+  uint64_t seed = 0xFACADE;
   for (int num_players = 3; num_players < 30; num_players++) {
-
-    static constexpr int ROUNDS = 10000000;
-
-    std::vector<int> marbles;
-
-    int valid_rounds = 0;
-    int self_recipient_rounds = 0;
-    int single_cycle_rounds = 0;
-    int mutual_gift_rounds = 0;
-
-    for (int p = 1; p <= num_players; p++) {
-      marbles.push_back(p);
-      marbles.push_back(-p);
-    }
-    for (int round = 0; round < ROUNDS; round++) {
-      Shuffle(&rc, &marbles);
-
-      for (int p = 1; p <= num_players; p++) {
-        InlineVector<int> v;
-        for (int i = 0; i < num_players * 2; i++) {
-          if (marbles[i] == p || marbles[i] == -p) {
-            v.push_back(i);
-          }
-        }
-
-        CHECK(v.size() == 2 && v[0] < v[1]) << "Bug";
-        if (rpolicy->Reveal(marbles, v[0], v[1])) {
-          std::swap(marbles[v[0]], marbles[v[1]]);
-        }
-      }
-
-      std::vector<std::pair<int, int>> assignment =
-        apolicy->GetAssignment(num_players, marbles);
-
-      std::vector<int> next_node(num_players + 1, 0);
-      bool has_self_recipient = false;
-      std::vector<int> in_degree(num_players + 1, 0);
-      std::vector<int> out_degree(num_players + 1, 0);
-      for (const std::pair<int, int> &edge : assignment) {
-        next_node[edge.first] = edge.second;
-        out_degree[edge.first]++;
-        in_degree[edge.second]++;
-        if (edge.first == edge.second) {
-          has_self_recipient = true;
-        }
-      }
-
-      bool is_valid = true;
-      for (int i = 1; i <= num_players; i++) {
-        if (in_degree[i] != 1 || out_degree[i] != 1) {
-          is_valid = false;
-          break;
-        }
-      }
-      if (is_valid) {
-        valid_rounds++;
-      }
-
-      if (has_self_recipient) {
-        self_recipient_rounds++;
-      }
-
-      int cycle_length = 0;
-      int current = 1;
-      while (current != 0 && cycle_length < num_players) {
-        current = next_node[current];
-        cycle_length++;
-        if (current == 1) {
-          break;
-        }
-      }
-      if (cycle_length == num_players && current == 1) {
-        single_cycle_rounds++;
-      }
-
-      bool has_mutual = false;
-      for (int i = 1; i <= num_players; i++) {
-        int recipient = next_node[i];
-        if (recipient != i && next_node[recipient] == i) {
-          has_mutual = true;
-          break;
-        }
-      }
-      if (has_mutual) {
-        mutual_gift_rounds++;
-      }
-    }
+    SimResult res = SimulateOne(rpolicy.get(), apolicy.get(),
+                                num_players, seed,
+                                ROUNDS);
 
     Print("{}\t{:.4f}%\t{:.4f}%\t{:.4f}%\t{:.4f}%\n",
           num_players,
-          100.0 * valid_rounds / ROUNDS,
-          100.0 * self_recipient_rounds / ROUNDS,
-          100.0 * mutual_gift_rounds / ROUNDS,
-          100.0 * single_cycle_rounds / ROUNDS);
+          100.0 * res.valid / ROUNDS,
+          100.0 * res.self_recipient / ROUNDS,
+          100.0 * res.mutual_gift / ROUNDS,
+          100.0 * res.single_cycle / ROUNDS);
   }
 }
-
 
 int main(int argc, char **argv) {
   ANSI::Init();
 
-  Simulate();
+  SimulateAll();
 
   return 0;
 }

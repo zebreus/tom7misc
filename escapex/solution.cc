@@ -35,7 +35,7 @@ bool Solution::FromString(std::string_view s, Solution *sol) {
 
   sol->Clear();
   sol->dirs.reserve(dd.size());
-  for (int i = 0; i < len; i++) sol->Append(dd[i]);
+  for (size_t i = 0; i < len; i++) sol->Append(dd[i]);
   sol->verified = false;
 
   return pp.Empty() && pp.OK();

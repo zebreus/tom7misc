@@ -33,18 +33,6 @@ std::string FullMethodName(const char *color,
   }
 }
 
-static const std::unordered_set<std::string> &Wishlist() {
-  static auto *s = new std::unordered_set<std::string>{
-    "snubcube",
-    "rhombicosidodecahedron",
-    "snubdodecahedron",
-    "pentagonalhexecontahedron",
-    "deltoidalhexecontahedron",
-  };
-
-  return *s;
-}
-
 // "0" would be an integer in BoVeX.
 static std::string Ftos(double d) {
   if (d == 0) return "0.0";

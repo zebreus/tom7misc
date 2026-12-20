@@ -21,7 +21,7 @@ using uint32 = uint32_t;
 
 Chunk::Chunk(uint32 k, int32 ii) : type(CT_INT32), key(k), i(ii) {}
 Chunk::Chunk(uint32 k, bool bb) : type(CT_BOOL), key(k), i(bb) {}
-Chunk::Chunk(uint32 k, string ss) : type(CT_STRING), key(k), i(0), s(ss) {}
+Chunk::Chunk(uint32 k, string ss) : type(CT_STRING), key(k), i(0), s(std::move(ss)) {}
 
 string Chunk::ToString() const {
   /* key and type first, then data.

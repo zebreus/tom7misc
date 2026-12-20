@@ -78,6 +78,20 @@
                       tramp-inline-compress-commands)))
   )
 
+;; Suppress the prompt that auto-saves go to local /tmp.
+;; AFAICT this is just a bit paranoid, for multi-user systems
+;; where you might open up a sensitive file remotely and not
+;; want an unencrypted copy anywhere on the local filesystem.
+(setq tramp-allow-unsafe-temporary-files t)
+
+;; When using tramp, ignore version control stuff. This adds
+;; a lot of remote commands that add latency, and I don't
+;; really use version control this way.
+(setq vc-ignore-dir-regexp
+      (format "\\(%s\\)\\|\\(%s\\)"
+              vc-ignore-dir-regexp
+              tramp-file-name-regexp))
+
 (defun code-format-paragraph ()
   "Either use eglot-format on the selected region, or set a region to the 'current paragraph' and then format it."
   (interactive "")
@@ -1567,7 +1581,7 @@ Clears any prior marks and marks only the matching files."
  '(llm-edit-delimiter-face ((t (:extend t :background "#222255" :foreground "#8dd"))))
  '(llm-edit-file-face ((t (:foreground "#8af"))))
  '(markdown-code-face ((t (:inherit nil :background "black"))))
- '(markdown-ts-code-block ((t (:extend t :background "black"))))
+ '(markdown-ts-code-block ((t (:extend t :background "#171717"))))
  '(minibuffer-prompt ((t (:foreground "#CCCCAA"))))
  '(mode-line ((t (:background "grey30" :foreground "white" :box (:line-width (1 . -1) :style released-button)))))
  '(outline-mode-eight-face ((t (:foreground "#7777CC"))) t)

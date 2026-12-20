@@ -87,3 +87,5 @@ make -j || exit -1
 ./union-find_test.exe
 ./simpledxf_test.exe
 ./scope-exit_test.exe
+./mov_test.exe
+./mov-recorder_test.exe
