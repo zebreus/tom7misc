@@ -724,12 +724,16 @@ struct ModelClientImpl : public ModelClient {
     std::string path =
       std::format("/v1beta/models/{}:streamGenerateContent", model_name);
 
+    std::string payload = "{";
     // We rarely repeat the same question within 5 minutes, so
     // avoid the 25% upcharge for writing cache.
-    std::string payload =
-      std::format("{{\"cacheControl\": {{ \"mode\": \"OFF\" }}, "
-                  "\"contents\": [{{\"parts\": [{{\"text\": \"{}\"}}]}}])",
-                  EscapeJS(prompt));
+    payload.append("\"cacheControl\": { \"mode\": \"OFF\" } ");
+
+    AppendFormat(&payload,
+                 ", \"contents\": ["
+                 "{{\"parts\": [{{\"text\": \"{}\"}}]}}"
+                 "]",
+                 EscapeJS(prompt));
 
     // generationConfig.
     {
