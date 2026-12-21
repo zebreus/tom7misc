@@ -1,24 +1,21 @@
 
+#include <algorithm>
+#include <cstdint>
+#include <format>
 #include <string>
 #include <vector>
-#include <memory>
-#include <cstdint>
-#include <cmath>
-#include <unordered_set>
 
 #include "base/logging.h"
+#include "base/print.h"
 #include "base/stringprintf.h"
-#include "arcfour.h"
-#include "image.h"
-#include "color-util.h"
 #include "textsvg.h"
 #include "util.h"
 
-#include "tetris.h"
 #include "nes-tetris.h"
-#include "encoding.h"
 
 using namespace std;
+
+using uint8 = uint8_t;
 
 // For any starting LFSR+last_drop state, what's the largest number of
 // iterations we need before seeing all values of rng1 & 7?
@@ -72,7 +69,7 @@ void AllFirstRolls() {
 
 
   for (int i = 0; i < (int)counts.size(); i++) {
-    printf("%d: %d\n", i, 1 + counts[i]);
+    Print("{}: {}\n", i, 1 + counts[i]);
   }
   /*
   printf("max_count: %d\n", max_count);
@@ -86,19 +83,19 @@ void AllFirstRolls() {
   for (int b = 0; b < BUCKETS; b++) {
     double f = counts[b] / (double)max_bucket;
     double height = std::max(0.01, 24.0 * f);
-    StringAppendF(&svg,
-                  "<rect x=\"%.3f\" y=\"%.3f\" "
-                  "width=\"0.80\" height=\"%.3f\" />\n",
-                  (double)b, 24 - height, height);
+    AppendFormat(&svg,
+                 "<rect x=\"{:.3f}\" y=\"{:.3f}\" "
+                 "width=\"0.80\" height=\"{:.3f}\" />\n",
+                 (double)b, 24 - height, height);
   }
 
   for (int b = 0; b <= BUCKETS; b++) {
     if ((b + 1) % 5 == 0 && (b + 1) < 100) {
-      StringAppendF(
+      AppendFormat(
           &svg,
-          "%s\n",
+          "{}\n",
           TextSVG::Text(b, 24.2 + 3.2, "sans-serif", 3.2,
-                        {{"#000", StringPrintf("%d", b + 1)}}).c_str());
+                        {{"#000", std::format("{}", b + 1)}}));
     }
   }
 

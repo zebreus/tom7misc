@@ -1,4 +1,4 @@
-default : pingu.pdf
+default : murphy2022harder.pdf
 
 MAKEPDF=../../pactom/rsvg/rsvg-convert -f pdf
 
@@ -9,8 +9,8 @@ GRAPHICS=legend.pdf rollhisto.pdf hyrule.png $(TETROMINOES_PDF)
 
 CC_LIB=../../cc-lib
 
-CXX=x86_64-w64-mingw32-g++
-CC=x86_64-w64-mingw32-gcc
+# CXX=x86_64-w64-mingw32-g++
+# CC=x86_64-w64-mingw32-gcc
 
 SDLSDK=c:/code/SDL
 SDLOPATH=$(SDLSDK)/build
@@ -69,11 +69,12 @@ $(TETROMINOES_SVG) : tetrominoes.exe
 	@./tetrominoes.exe
 	@echo -n "%"
 
-pingu.pdf : pingu.tex solutions.tex pingu.bib $(GRAPHICS)
+murphy2022harder.pdf : pingu.tex solutions.tex pingu.bib $(GRAPHICS)
 	pdflatex pingu
 	bibtex pingu
 	pdflatex pingu
 	pdflatex pingu
+	cp pingu.pdf murphy2022harder.pdf
 
 # With generated PGN including graphical chesspieces, this needs more
 # memory for tex. With miktex, try
@@ -90,3 +91,5 @@ pingu.pdf : pingu.tex solutions.tex pingu.bib $(GRAPHICS)
 %.pdf : %.svg
 	${MAKEPDF} $< -o $@
 
+clean :
+	rm -f *.exe *.o $(UTIL_OBJECTS)

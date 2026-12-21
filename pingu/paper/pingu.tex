@@ -239,7 +239,7 @@ propagate, this orbit takes at least 150ms to
 % XXX should it be 20 because of Nyquist?
 complete. As a result, we can have 0.15 sec $\times$ 40,000,000
 bits/sec = 750 kilobytes of data outstanding in the steady state. When
-data we are interested reaches the receiver we can ``read'' it, and of
+data we are interested in reaches the receiver we can ``read'' it, and of
 course we can choose to retransmit modified data to perform a
 ``write,'' This is similar to the rotation of a hard drive, with the
 fixed read/write head waiting for the ``orbiting'' platter.
@@ -270,7 +270,7 @@ Back when the internet was a collaborative and basically nice place,
 the Internet Control Message Protocol (ICMP) was proposed as a way for
 network nodes to help each other out. This protocol allows sending
 messages like ``hey this address is down!'' or other tips. Since it is
-easy to forge ICMP messages, most off these have potential for abuse
+easy to forge ICMP messages, most of these have potential for abuse
 (like telling you the site you're talking to is down) and are no
 longer commonly honored. (As another indicator of the era, these
 internet standards are known as ``Requests for Comment'', with ICMP
@@ -305,7 +305,7 @@ consumer plan (these days on the order of 1 gigabit/sec) we may be
 able to store significant amounts of data. If we ping a host on the
 Earth's antipode, the round trip time will be at least 150ms (speed of
 light and circumference are limits here as well). $1 Gb/sec$ $\times$
-$0.15 sec$ = 833 Megabytes.
+$0.15 sec$ = 18.75 Megabytes.
 
 In practice this proves to be much more difficult. Alas, even the
 apparently harmless \icmpecho\ has been regularly abused for
@@ -427,7 +427,7 @@ a nice poster, though, and are in Figure~\ref{fig:internet}.
     be hiding a faint spooky skull at the top.
     (d) The subnet {\tt 45.195.*.*} (CloudInnovation) clearly has
     distinct subregions, which makes sense as it is an IP address
-    management company. In that sense it Fractally resembles larger
+    management company. In that sense it fractally resembles larger
     portions of the Internet. We also see some missing regions in the
     shape of Tetris pieces (Section~\ref{sec:tetris}).
   } \label{fig:internetlegend}
@@ -634,7 +634,7 @@ a problem we don't have, which is to unreliably store a small amount
 of data in an even smaller amount of memory.\!\footnote{ I considered
   whether it would be possible to create a drive that used {\em no}
   memory for each additional block, and how I might even
-  define/measure that. This lead me to a brief experiment with {\tt
+  define/measure that. This led me to a brief experiment with {\tt
     compu}, which never graduated to a proper Harder Drive. This drive
   compiles the drive's contents as code, namely a large switch
   statement that is of the form \verb+case ADDRESS: return DATA;+ for
@@ -664,7 +664,7 @@ per second. My home network is ``1 Gigabit/sec'' and \$80/month
 ($\$3.04 \times 10^{-5}$ / second). Storing 51,200 bytes renders the
 connection otherwise unusable, so we assume this is close to the
 maximum storage. This is a cost of 0.156 cents per byte per month,
-which is $5.94 \times 10^{-8}$ cents, or 59.4 nanodollars, per byte
+which is $5.94 \times 10^{-8}$ cents, or 594 picodollars, per byte
 per second.
 
 \paragraph{Longevity.} Longevity is poor. The one-minute benchmark
@@ -688,7 +688,7 @@ pings are received from the network. Such a reboot would need to
 happen in less than about 100 milliseconds, though.
 
 \paragraph{Speed.} The drive is slow but tolerable. In the benchmark
-wrote and read the test file 15 times in one minute, and achieved
+we wrote and read the test file 15 times in one minute, and achieved
 15,286 bytes/sec writing and 13,239 bytes/sec reading. Reads and
 writes are basically the same operation so this gives a small
 indication of the variance (high) as well. We can get better I/O
@@ -713,7 +713,8 @@ packets representing a minuscule fraction. Rather than try to multiply
 a big estimate by a small estimate, it is better to work from a known
 quantity: Assuming that the cost of the consumer internet connection
 also covers the marginal cost of the power in these backbones, at
-$0.15c/kwH$, this seems to be at most 5.8~$\mu$Watts per byte-second.
+$15\mbox{\textcent}/kwH$, this seems to be at most 5.8~$\mu$Watts per
+byte-second.
 
 % Not sure this makes any sense?
 % 0.15 * 125,000,000 bytes / 0.0000304 * (1000 * W) * 60 * 60 * sec)
@@ -884,7 +885,7 @@ as the last one, then it re-rolls: Another update of the LFSR, and
 then a different weird procedure to pick the piece index. Here the
 result is {\sf mod}~7, so it is always in bounds. The code only
 re-rolls once, so it is possible to drop the same piece twice in
-a row, just less unlikely.
+a row, just more unlikely.
 
 Ideally we would be able to select a sequence of pieces that we want,
 and then force Tetris to give us those pieces. Since the LFSR update
@@ -926,7 +927,7 @@ a row on the 3\rd\ and 4\th\ drop. All pieces other than
   can now produce all pieces upon re-roll. The modulus is computed
   with a loop, so this is not a strict efficiency improvement, but
   efficient alternatives with this property exist,
-  like \verb|((s.rng2 & 15) ^ s.last_drop) % 7|.
+  like \verb|((s.lfsr_hi & 15) ^ s.last_drop) % 7|.
 } Even when it is possible, it may
 require a long drought to get the LFSR in a rare working state.
 
@@ -1196,7 +1197,7 @@ much more efficiently, because they are all emulating the same ROM. If
 we built this with actual Nintendo hardware, we would need one NES
 Console and one Tetris cartridge (or bootleg) per eight bytes. A used
 NES runs about \$150 and a Tetris cartridge about \$10. This is
-\$20 per byte, which 24 thousand times more expensive.
+\$20 per byte, which is 24 thousand times more expensive.
 
 \paragraph{Longevity.} The stored data lasts indefinitely, as long as
 the computer (or Beowulf cluster of NES consoles) remains powered.
@@ -1297,7 +1298,7 @@ LAMP~\cite{notomi2000loop} is a similar technique which is {\em
 preceded by a reverse transcription step to turn RNA into DNA. These
 things are all awesome and deserve to be learned about; for example
 did you know that the most frequently used reverse transcriptases
-(which turns RNA into DNA to begin amplification) were isolated from
+(which turn RNA into DNA to begin amplification) were isolated from
 RNA viruses (which those sneaky bastards use to turn their own RNA
 into DNA so that it can be transcribed by the host)? So now we're
 using virus machinery to detect and fight other viruses? Hell yeah we
@@ -1512,7 +1513,7 @@ upsetting spark and smoke sight, an upsettingly warm touch,\footnote{
   makes a pathetic, obviously unhealthy whine. It is so dead.} and it
 made it impractical to fix before the paper is due. You can at least
 see what the tabletop device looks like in Figure~\ref{fig:cu}. It
-should be possible to replace the Pi and motherboard, so perhaps the
+should be possible to replace the Pi and motherboard, so perhaps
 by the accompanying video or talk I will be able to finish the task
 and get some benchmark numbers.
 
@@ -1661,7 +1662,7 @@ of many people's technical and financial illiteracy.\!\footnote{ Note
   regulated indirectly by the desire to maintain valuable public
   reputations. Unregulated markets have many problems (insider
   trading, etc.) and avoiding regulation mostly seems to be useful for
-  tax evasion and other crimes. (3) In attempt to avoid
+  tax evasion and other crimes. (3) In attempting to avoid
   ``decentralization'', control is nonetheless effectively centralized
   in the hands of a small number of actors anyway (large-capacity
   miners and exchanges). However, these actors are set up as

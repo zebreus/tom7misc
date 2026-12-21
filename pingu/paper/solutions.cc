@@ -1,15 +1,12 @@
 
-#include <string>
-#include <cmath>
 #include <cstdint>
 #include <map>
+#include <string>
+#include <vector>
 
-#include "textsvg.h"
-#include "base/stringprintf.h"
-
+#include "base/print.h"
 #include "encoding.h"
 #include "tetris.h"
-#include "util.h"
 
 using uint32 = uint32_t;
 using int64 = int64_t;
@@ -46,25 +43,25 @@ static const char *ShapeTex(Shape s) {
 
 int main(int argc, char **argv) {
   static constexpr const char *solfile = "../tetris/best-solutions.txt";
-  
+
   std::map<uint8_t, std::vector<Move>> sols =
     Encoding::ParseSolutions(solfile);
 
-  printf("\\begin{itemize}[noitemsep] \\tiny\n");
+  Print("\\begin{{itemize}}[noitemsep] \\tiny\n");
   constexpr int MAX_BYTE = 256; // XXX
   for (int v = 0; v < MAX_BYTE; v++) {
     auto it = sols.find(v);
     CHECK(it != sols.end()) << "No solution for " << v <<
       " in " << solfile;
 
-    printf("\\item {\\tt %02x}: ", v);
+    Print("\\item {{\\tt {:02x}}}: ", v);
     for (const auto &[shape, col] : it->second) {
-      printf("%s %d ", ShapeTex(shape), col);
+      Print("{} {} ", ShapeTex(shape), col);
     }
-    printf("\n");
+    Print("\n");
   }
-  printf("\\end{itemize}\n");
-  
+  Print("\\end{{itemize}}\n");
+
   return 0;
 }
 

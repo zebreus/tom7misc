@@ -1,13 +1,14 @@
 
-#include <string>
-#include <cmath>
+#include <algorithm>
 #include <cstdint>
-#include <map>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
 
 #include "textsvg.h"
 #include "base/stringprintf.h"
 
-#include "encoding.h"
 #include "tetris.h"
 #include "util.h"
 
@@ -39,19 +40,19 @@ static std::vector<std::pair<int, int>> ShapeVec(Shape s) {
   }
 }
 
-static void MakeShape(Shape s, string file) {
+static void MakeShape(Shape s, std::string_view file) {
   std::vector<std::pair<int, int>> pts = ShapeVec(s);
 
   int width = 0;
   for (auto [x, y] : pts) width = std::max(width, x);
-  
-  string out = TextSVG::Header(width, 4.0);
-  StringAppendF(&out, "<polygon fill=\"#000\" points=\"");
+
+  std::string out = TextSVG::Header(width, 4.0);
+  AppendFormat(&out, "<polygon fill=\"#000\" points=\"");
   for (auto [x, y] : pts) {
-    StringAppendF(&out, "%d,%d ", x, 4 - y);
+    AppendFormat(&out, "{},{} ", x, 4 - y);
   }
-  StringAppendF(&out, "\" />\n");
-  StringAppendF(&out, "%s", TextSVG::Footer().c_str());
+  AppendFormat(&out, "\" />\n");
+  AppendFormat(&out, "{}", TextSVG::Footer());
 
   Util::WriteFile(file, out);
 }
