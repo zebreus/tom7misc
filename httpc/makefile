@@ -14,7 +14,7 @@ UNAME := $(shell uname -o)
 # This is optional; if you want to use plain C++ code, just
 # comment it out. But GMP is much faster.
 GMP_LFLAGS=-lgmp
-GMP_CFLAGS=-DBIG_USE_GMP
+GMP_CFLAGS=-DBIG_USE_GMP -DGMP_STATICLIB
 
 # On Mac, this is how I get them
 ifeq ($(findstring Darwin,$(UNAME)),Darwin)
@@ -36,7 +36,7 @@ OPT=-O2 -g
 # OPT=-O3
 
 CXXFLAGS=$(REMARKS) $(HARDEN) $(ASAN) $(OPT) $(GMP_CFLAGS) -march=native -Wall -Wno-psabi  -Wno-unused-function -Wno-sign-compare -I. -I$(CC_LIB) -I$(HTTPV) --std=c++23
-LFLAGS=$(ASAN) $(LHARDEN) $(GMP_LFLAGS) -flto $(PLATFORM_LFLAGS)
+LFLAGS=$(ASAN) $(LHARDEN) $(GMP_LFLAGS) -flto=auto $(PLATFORM_LFLAGS)
 
 RE2_OBJECTS=$(CC_LIB)/re2/bitstate.o $(CC_LIB)/re2/compile.o $(CC_LIB)/re2/dfa.o $(CC_LIB)/re2/filtered_re2.o $(CC_LIB)/re2/mimics_pcre.o $(CC_LIB)/re2/nfa.o $(CC_LIB)/re2/onepass.o $(CC_LIB)/re2/parse.o $(CC_LIB)/re2/perl_groups.o $(CC_LIB)/re2/prefilter.o $(CC_LIB)/re2/prefilter_tree.o $(CC_LIB)/re2/prog.o $(CC_LIB)/re2/re2.o $(CC_LIB)/re2/regexp.o $(CC_LIB)/re2/set.o $(CC_LIB)/re2/simplify.o $(CC_LIB)/re2/tostring.o $(CC_LIB)/re2/unicode_casefold.o $(CC_LIB)/re2/unicode_groups.o $(CC_LIB)/re2/util/rune.o $(CC_LIB)/re2/util/strutil.o
 
@@ -99,16 +99,16 @@ test-status.exe : test-status.o $(HTTPV_OBJECTS) $(LIB)
 	@$(CXX) $^ -o $@ $(LFLAGS)
 	@echo -n "!"
 
-model-util_test.exe : model-util_test.o $(HTTPV_OBJECTS) $(LIB) $(CC_LIB_OBJECTS)
+model-util_test.exe : model-util_test.o $(HTTPV_OBJECTS) $(LIB)
 	@$(CXX) $^ -o $@ $(LFLAGS)
 	@echo -n "!"
 
-model-tasks_test.exe : model-tasks_test.o $(HTTPV_OBJECTS) $(LIB) $(CC_LIB_OBJECTS)
+model-tasks_test.exe : model-tasks_test.o $(HTTPV_OBJECTS) $(LIB)
 	@$(CXX) $^ -o $@ $(LFLAGS)
 	@echo -n "!"
 
 clean :
-	rm -f *.o *.exe $(HTTPV_OBJECTS)
+	rm -f *.o *.exe $(HTTPV_OBJECTS) $(CC_LIB_OBJECTS)
 
 ifeq ($(OPT),)
   $(warning Warning: OPT is completely disabled!)
