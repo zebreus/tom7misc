@@ -17,10 +17,13 @@
 // time. If you have a static radix, consider SmallIntSet (or ByteSet,
 // or std::bitset).
 struct DenseIntSet {
+  DenseIntSet() {}
   DenseIntSet(size_t radix) : radix(radix) {
-    size_t bytes = NumBytes();
-    vec = (uint64_t*)malloc(bytes);
-    memset(vec, 0, bytes);
+    if (radix > 0) {
+      size_t bytes = NumBytes();
+      vec = (uint64_t*)malloc(bytes);
+      memset(vec, 0, bytes);
+    }
   }
   ~DenseIntSet() {
     if (vec != nullptr) {
@@ -34,13 +37,16 @@ struct DenseIntSet {
   // Value semantics. Copies.
   DenseIntSet(const DenseIntSet &other) {
     radix = other.radix;
-    size_t bytes = NumWords(radix) * sizeof (uint64_t);
-    vec = (uint64_t*)malloc(bytes);
-    memcpy(vec, other.vec, bytes);
+    if (radix > 0) {
+      size_t bytes = NumWords(radix) * sizeof (uint64_t);
+      vec = (uint64_t*)malloc(bytes);
+      memcpy(vec, other.vec, bytes);
+    }
   }
-  DenseIntSet(DenseIntSet &&other) {
+  DenseIntSet(DenseIntSet &&other) noexcept {
     radix = other.radix;
     vec = other.vec;
+    other.radix = 0;
     other.vec = nullptr;
   }
   DenseIntSet &operator=(const DenseIntSet &other) {
@@ -48,16 +54,21 @@ struct DenseIntSet {
     radix = other.radix;
     const size_t bytes = NumBytes();
     free(vec);
-    vec = (uint64_t*)malloc(bytes);
-    memcpy(vec, other.vec, bytes);
+    if (radix > 0) {
+      vec = (uint64_t*)malloc(bytes);
+      memcpy(vec, other.vec, bytes);
+    } else {
+      vec = nullptr;
+    }
     return *this;
   }
-  DenseIntSet &operator=(DenseIntSet &&other) {
+  DenseIntSet &operator=(DenseIntSet &&other) noexcept {
     if (this == &other) return *this;
     radix = other.radix;
     free(vec);
     vec = other.vec;
-    other.vec = 0;
+    other.radix = 0;
+    other.vec = nullptr;
     return *this;
   }
 
@@ -95,6 +106,14 @@ struct DenseIntSet {
     DCHECK(x < radix);
     uint64_t &w = vec[WordFor(x)];
     w ^= (uint64_t{1} << BitFor(x));
+  }
+
+  void Complement() {
+    const size_t num_words = NumWords(radix);
+    for (size_t w = 0; w < num_words; w++) {
+      vec[w] = ~vec[w];
+    }
+    NormalizeLastWord();
   }
 
   static DenseIntSet Top(size_t radix) {
@@ -139,6 +158,17 @@ struct DenseIntSet {
       ret.vec[i] = a.vec[i] & b.vec[i];
     }
     return ret;
+  }
+
+  // Just compute the size of the intersection with allocation.
+  static size_t IntersectionSize(const DenseIntSet &a,
+                                 const DenseIntSet &b) {
+    const size_t limit = NumWords(std::min(a.radix, b.radix));
+    size_t count = 0;
+    for (size_t i = 0; i < limit; i++) {
+      count += std::popcount<uint64_t>(a.vec[i] & b.vec[i]);
+    }
+    return count;
   }
 
   static DenseIntSet Union(const DenseIntSet &one,
@@ -222,6 +252,8 @@ struct DenseIntSet {
   }
 
   // Iterate over the contents in ascending order.
+  // PERF: Scans from the start each time; we should
+  // probably keep track of more positional state!
   class const_iterator {
    public:
     using value_type = size_t;
@@ -313,7 +345,7 @@ struct DenseIntSet {
   }
 
  private:
-  static constexpr int NumWords(size_t radix) {
+  static constexpr size_t NumWords(size_t radix) {
     return (radix + 63) >> 6;
   }
 

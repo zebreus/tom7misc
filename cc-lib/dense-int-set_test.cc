@@ -141,6 +141,25 @@ static void Assignments() {
   DenseIntSet d(std::move(a));
 }
 
+static void Complement() {
+  DenseIntSet a(67);
+  a.Complement();
+  CHECK(a.Contains(3));
+  CHECK(a == DenseIntSet::Top(67));
+  a.Toggle(11);
+  a.Toggle(65);
+  DenseIntSet b = a;
+  a.Complement();
+  CHECK(!a.Contains(3));
+  CHECK(a.Contains(11));
+  CHECK(a.Contains(65));
+  CHECK(b != a);
+  CHECK(DenseIntSet::Intersection(a, b).Empty());
+  CHECK(DenseIntSet::IntersectionSize(a, b) == 0);
+  a.Complement();
+  CHECK(b == a);
+}
+
 static void SetOperations() {
   DenseIntSet s64(64);
   s64.Add(1);
@@ -168,9 +187,11 @@ static void SetOperations() {
   CHECK(ix.Radix() == 128);
   CHECK(ix.Size() == 1);
   CHECK(ix.Contains(10));
+  CHECK(ix.Size() == DenseIntSet::IntersectionSize(s64, s128));
 
   DenseIntSet ix2 = DenseIntSet::Intersection(s128, s64);
   CHECK(ix2 == ix);
+  CHECK(ix2.Size() == DenseIntSet::IntersectionSize(s128, s64));
 
   DenseIntSet empty64(64);
   DenseIntSet empty128(128);
@@ -366,6 +387,7 @@ int main(int argc, char **argv) {
 
   Assignments();
   SetOperations();
+  Complement();
   With();
   Resize();
 
