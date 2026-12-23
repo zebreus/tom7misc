@@ -368,11 +368,11 @@ net_test.exe : net_test.o net.o $(BASE) $(TEST_UTIL)
 	$(CXX) $(CXXFLAGS) $^ -o $@ $(SOCK_LFLAGS)
 	@echo -n "!"
 
-mov_test.exe : mov_test.o mov.o $(CC_LIB_OBJECTS)
-	$(CXX) $(EXE_LDFLAGS) $^ -o $@
+mov_test.exe : mov_test.o mov.o image.o stb_image.o stb_image_write.o png.o zip.o miniz.o $(BASE) $(TEST_UTIL)
+	$(CXX) $(CXXFLAGS) $^ -o $@
 
-mov-recorder_test.exe : mov-recorder_test.o mov.o mov-recorder.o $(CC_LIB_OBJECTS)
-	$(CXX) $(EXE_LDFLAGS) $^ -o $@
+mov-recorder_test.exe : mov-recorder_test.o mov.o mov-recorder.o image.o stb_image.o stb_image_write.o png.o zip.o miniz.o $(BASE) $(TEST_UTIL)
+	$(CXX) $(CXXFLAGS) $^ -o $@
 
 clean :
 	rm -f base/*.o bignum/*.o *.o *.exe *.deleteme test-*.png $(TEST_UTIL) $(BASE) $(RE2_OBJECTS)
