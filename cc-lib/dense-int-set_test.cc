@@ -61,7 +61,7 @@ static void Simple(size_t n) {
   CHECK(s.begin() == s.end());
 
   s = DenseIntSet::Top(n);
-  CHECK(s.Size() == n);
+  CHECK(s.Size() == n) << s.Size() << " vs " << n;
   CHECK(s.Contains(0));
   CHECK(s.Contains(n - 1));
   CHECK(s.Contains(1));

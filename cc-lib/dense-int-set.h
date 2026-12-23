@@ -61,11 +61,11 @@ struct DenseIntSet {
     return *this;
   }
 
-  size_t WordFor(size_t x) const {
+  static constexpr size_t WordFor(size_t x) {
     return x / 64;
   }
 
-  size_t BitFor(size_t x) const {
+  static constexpr size_t BitFor(size_t x) {
     return x % 64;
   }
 
@@ -98,10 +98,10 @@ struct DenseIntSet {
   }
 
   static DenseIntSet Top(size_t radix) {
-    // PERF: We can set a word at a time.
     DenseIntSet ret(radix);
-    for (size_t x = 0; x < radix; x++) {
-      ret.Add(x);
+    if (radix > 0) {
+      memset(ret.vec, 0xFF, ret.NumBytes());
+      ret.NormalizeLastWord();
     }
     return ret;
   }
@@ -317,10 +317,26 @@ struct DenseIntSet {
     return (radix + 63) >> 6;
   }
 
+  // Number of bytes used (full words).
   size_t NumBytes() const {
     return NumWords(radix) * sizeof (uint64_t);
   }
 
+  // Clears bits in the last word to maintain the representation
+  // invariant.
+  void NormalizeLastWord() {
+    int lastbits = radix % 64;
+    if (lastbits > 0) {
+      // Bits are stored with the first bit as LSB.
+      static_assert(BitFor(0) == 0);
+      uint64_t inv_mask = ~uint64_t{0};
+      inv_mask <<= lastbits;
+      vec[NumWords(radix) - 1] &= ~inv_mask;
+    }
+  }
+
+  // Internally, bits past the radix (in the last word) will always
+  // be zero.
   // PERF: Might be nice to have a "small vector optimization" here?
   uint64_t *vec = nullptr;
   size_t radix = 0;
