@@ -741,7 +741,7 @@ I perform closure conversion, simplify again, and generate the final
 document; the only output from running [tt[bovex.exe]] is the PDF document.
 
 I want you to know that I did not cut corners on the language
-implementation. For example, compiling mutually-recusive polymorphic
+implementation. For example, compiling mutually-recursive polymorphic
 functions is really obnoxious (AFAIK it requires either monomorphization
 or first-class polymorphism when you do closure conversion) but I did
 do it, even though none of the BoVeX code I used for this paper ever
@@ -1108,7 +1108,7 @@ generally succeeds. But rejecting samples slows us down, so I leave off
 the second part of the prompt in the common case that the input paragraph
 is plain text. That way the LLM doesn’t even try using markup.]]
 
-With the HTML and original layout matched up, BoVeX can reconsitute
+With the HTML and original layout matched up, BoVeX can reconstitute
 the layout with the new rephrased text. This preserves any nested
 layout and attributes. It then continues with the rendering process.
 
@@ -1219,7 +1219,7 @@ typographic considerations determine which synonym to use each time.
 [section[Conclusion]]
 
 [justify-all[In this paper—and [it[with]] this paper—I presented BoVeX, a new computer
-typesetting system. It follows the tradition TeX, but with modern amenities
+typesetting system. It follows the tradition of TeX, but with modern amenities
 such as requiring over 128 gigabytes of RAM.
 Though some may consider the addition of AI features to TeX to be an
 unnecessary perversion, I find this[box {(Box) glue-break-penalty = -1000000.0, width = 0.0 } []]use of LLMs to be [it[fully justified]].]]
@@ -1273,7 +1273,7 @@ But instead I spent my precious time implementing
 [three-d { font-name = font-regular PALATINO,
            width = 40.0, height = 12.0, text = "3D text" }].[cite murphy2016glend]
 
-[paragraph[Reproducibility]] The algorithm for reprhasing text tries to find the
+[paragraph[Reproducibility]] The algorithm for rephrasing text tries to find the
 best place to explore the next most likely token from the probability
 distribution. This expects the generation of these distributions to be
 deterministic. Mathematically, inference is deterministic (it is just
@@ -1297,7 +1297,7 @@ decided to show you Gutenberg’s funny hyphen, [gutenberg-hyphen], for
 which I had to settle for embedding a crappy hand-drawn PNG file.
 Instead I could have used [tt[U+2E17]], which since this exotic
 codepoint it is not present in the font Palatino, you could have
-experienced as [u2e17]. BoVeX is witten with some Unicode support,
+experienced as [u2e17]. BoVeX is written with some Unicode support,
 with the main exception being that the PDF output code only supports
 the embarrassingly diminutive WinAnsiEncoding.[cite adobe2006pdf]
 
@@ -1318,7 +1318,7 @@ text is submitted. The publishers (what do they even do?) can be the
 ones to execute the rephrasing in the cloud as they produce the
 “camera-ready copy.” With straightforward extensions, this would also
 allow the rephrasing to adapt to changes in the overall volume style,
-or to adjust to avoid embarrassing typographic concidences with other
+or to adjust to avoid embarrassing typographic coincidences with other
 articles in the same volume (such as using the same notation with a
 different meaning). In principle, the paper could edit itself to
 respond to feedback from reviewers, in a way that minimizes the
