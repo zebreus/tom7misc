@@ -187,7 +187,7 @@ static void Generate() {
                                  ChessProp::REAL_CHESS);
 
   size_t start_size = PropSize(prop);
-  size_t start_shared_size = PropSize(prop);
+  size_t start_shared_size = SharedPropSize(prop);
   Print("Starting size: {} ({} shared)\n",
         start_size, start_shared_size);
 

@@ -114,9 +114,9 @@ struct Scene {
   float GetAngularVelocity(const Obj &obj);
 
   // Attempt to place the mesh at pos, but then move it in the
-  // reject_dir while it overlapping an existing object. If it exits
+  // reject_dir while it's overlapping an existing object. If it exits
   // the arena while we try to resolve (or some unresolvable conflict
-  // occurs, then returns nullopt. Otherwise, returns the deconflicted
+  // occurs), then returns nullopt. Otherwise, returns the deconflicted
   // position.
   std::optional<vec2f> RejectObject(
       const Polygonization::Mesh &mesh, vec2f pos,

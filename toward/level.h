@@ -31,7 +31,7 @@ struct LevelBody {
   uint32_t color = 0xFFFFFFFF;
   vec2f pos = {0.0f, 0.0f};
   float angle = 0.0f;
-  // linear and angular velocity. Unused for dynamic bodies.
+  // linear and angular velocity. Unused for static bodies.
   vec2f vel = {0.0f, 0.0f};
   float avel = 0.0f;
   // This would be similar to a dead-blow hammer. Plain PTFE
@@ -164,7 +164,7 @@ struct Levels {
   static LevelBody WallRect(vec2f center, int blockwidth, int blockheight,
                             uint32_t color = 0x888888FF);
 
-  // Recognize an input. This a rectangle 5x5 blocks in size, with
+  // Recognize an input. This is a rectangle 5x5 blocks in size, with
   // color INPUT_COLOR. It does not become a body.
   static std::optional<vec2f> IsInput(const SVG::GraphicsState &outer_state,
                                       const SVG::Node &node);
@@ -172,7 +172,7 @@ struct Levels {
       const SVG::GraphicsState &outer_state,
       const SVG::Node &node);
 
-  // Recognize an output. This a rectangle 5x6 blocks in size, with
+  // Recognize an output. This is a rectangle 5x6 blocks in size, with
   // color OUTPUT_COLOR. It does not become a body.
   static std::optional<vec2f> IsOutput(const SVG::GraphicsState &outer_state,
                                        const SVG::Node &node);

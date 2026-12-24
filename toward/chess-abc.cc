@@ -323,7 +323,7 @@ static void Generate(const CellLibrary &library,
                                  ChessProp::REAL_CHESS);
 
   [[maybe_unused]] size_t start_size = PropSize(prop);
-  [[maybe_unused]] size_t start_shared_size = PropSize(prop);
+  [[maybe_unused]] size_t start_shared_size = SharedPropSize(prop);
   // Print("Starting size: {} ({} shared)\n",
   // start_size, start_shared_size);
 

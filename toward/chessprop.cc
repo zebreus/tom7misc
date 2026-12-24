@@ -140,7 +140,7 @@ inline Prop IsEmpty(const Board &board, int r, int c) {
 
 // Is there a black piece at r,c that can be captured? We don't
 // include the king because no legal move would pose such a
-// question, and it simplifes the expression.
+// question, and it simplifies the expression.
 inline Prop IsCapturable(const Board &board, int r, int c) {
   return Or(HasContents(board, r, c, BLACK_PAWN),
             HasContents(board, r, c, BLACK_KNIGHT),

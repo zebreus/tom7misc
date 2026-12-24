@@ -1,6 +1,6 @@
 Diagnostics:
   ClangTidy:
-    # Only availabile in clang 18+
+    # Only available in clang 18+
     FastCheckFilter: Strict
   MissingIncludes: Strict
   Includes:

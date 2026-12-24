@@ -85,7 +85,7 @@ struct LayoutEngine {
                           const std::unordered_map<Prop, int> &prop_ranks) = 0;
 
   // Advanced!
-  // Must have 3 lines.
+  // Must have 4 lines.
   virtual void SetStatusBar(StatusBar *s) = 0;
 
   virtual const std::deque<std::vector<SpringRecord>> &GetSpringHistory()

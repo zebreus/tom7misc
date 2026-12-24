@@ -57,20 +57,32 @@ const std::vector<Prop> &MediumInterestingProps() {
         (a | b | c) & (d | e | f),
         ((a & b) | (c & d)) ^ (e | f),
         -((a | b) & (c ^ d)) | (e & -f),
-        // At most one set.
+        // Not all set (written redundantly).
         -(a & b & c & d & e) |
         -(a & b & c & d & f) |
         -(a & b & c & e & f) |
         -(a & b & d & e & f) |
         -(a & c & d & e & f) |
         -(b & c & d & e & f),
-        // At most one set, but scrambled.
+        // Same, but scrambled.
         -(a & c & b & e & d) |
         -(b & c & a & d & f) |
         -(f & c & a & b & e) |
         -(e & b & f & d & a) |
         -(d & f & c & a & e) |
         -(b & e & d & f & c),
+        // At most one set.
+        -(a & b) & -(a & c) & -(a & d) & -(a & e) & -(a & f) &
+        -(b & c) & -(b & d) & -(b & e) & -(b & f) &
+        -(c & d) & -(c & e) & -(c & f) &
+        -(d & e) & -(d & f) &
+        -(e & f),
+        // At most one set, scrambled.
+        -(a & b) & -(a & c) & -(d & f) &
+        -(d & a) & -(a & e) & -(f & a) &
+        -(b & e) & -(b & f) & -(c & b) &
+        -(c & d) & -(e & c) & -(f & c) &
+        -(b & d) & -(d & e) & -(f & e),
 
         // kid chess props
         (a & (b & c)) |

@@ -44,7 +44,7 @@ struct Game {
     Scene::HEIGHT - Scene::MARGIN - 0.01 * Scene::ARENA_HEIGHT -
     LETTER_SCALE;
 
-  void ApplyRandomImpluse() {
+  void ApplyRandomImpulse() {
     float max_mag = 6.0f;
     float dx = ((float)RandDouble(&rc) * 2.0f - 1.0f) * max_mag;
     float dy = ((float)RandDouble(&rc) - 1.0f) * max_mag;
