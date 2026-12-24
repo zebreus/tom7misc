@@ -43,6 +43,7 @@ struct Database {
 
     // These return nullopt if the value does not have the
     // specified type (for example because it is SQL_NULL).
+    // idx must be in range.
     virtual std::optional<int64_t> GetIntOpt(int idx) = 0;
     virtual std::optional<std::string> GetStringOpt(int idx) = 0;
     virtual std::optional<double> GetFloatOpt(int idx) = 0;
@@ -57,7 +58,7 @@ struct Database {
 
     // This will return nullptr when the end of the dataset is
     // reached. Lifetime:
-    //  The row must outlive the query.
+    //  The query must outlive the row.
     //  The row must be destroyed before advancing to the next row.
     virtual std::unique_ptr<Row> NextRow() = 0;
 

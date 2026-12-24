@@ -9,6 +9,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -24,7 +25,6 @@ namespace {
 
 static std::string JoinStrings(const std::vector<std::string> &v) {
   if (v.empty()) return "";
-  if (v.size() == 1) return v[0];
   std::string ret = v[0];
   for (int i = 1; i < (int)v.size(); i++) {
     ret.push_back(' ');
@@ -183,7 +183,7 @@ struct QueryImpl : public Database::Query {
 
 
 struct RowImpl : public Database::Row {
-  RowImpl(QueryImpl *parent);
+  explicit RowImpl(QueryImpl *parent);
   ~RowImpl() override;
 
   int Width() const override {
@@ -228,7 +228,6 @@ struct RowImpl : public Database::Row {
     CHECK(idx >= 0 && idx < (int)types.size() &&
           types[idx] == ColType::SQL_NULL) <<
       "Index " << idx << " does not have SQL_NULL.";
-    return;
   }
 
   std::optional<int64_t> GetIntOpt(int idx) override {
@@ -324,7 +323,7 @@ struct DatabaseImpl : public Database {
   void ExecuteAndCall(std::string_view q, const F &f) {
     std::unique_ptr<Query> query = ExecuteString(q);
     while (std::unique_ptr<Row> row = query->NextRow()) {
-      auto types = row->Types();
+      const auto &types = row->Types();
       std::vector<std::string> rs;
       for (int i = 0; i < (int)types.size(); i++) {
         switch (types[i]) {
@@ -351,8 +350,10 @@ struct DatabaseImpl : public Database {
 
   void ExecuteAndPrint(std::string_view q) override {
     ExecuteAndCall(q, [](const std::vector<std::string> &row) {
+        bool first = true;
         for (const std::string &c : row) {
-          Print("{} ", c);
+          Print("{}{}", first ? "" : " ", c);
+          first = false;
         }
         Print("\n");
       });
