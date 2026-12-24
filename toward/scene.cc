@@ -26,6 +26,11 @@
 
 constexpr bool VERBOSE = false;
 
+static_assert(
+    B2_MAX_WORLDS >= 32768,
+    "You need to increase B2_MAX_WORLDS or else only circuits of "
+    "trivial size can be simulated.");
+
 // In Box2D, the global worlds structure is thread hostile.
 // But it seems like aside from world creation/destruction,
 // you can use them in parallel.

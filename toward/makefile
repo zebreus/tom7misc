@@ -30,7 +30,8 @@ CHESS_OBJECTS=$(CHESS)/chess.o
 # OPT=-O2 -g
 # Profile:
 # Just use "Very Sleepy" on windows after compiling this way.
-OPT=-O2 -g -gcodeview
+#  -gcodeview
+OPT=-O2 -g
 
 # OPT=-fsanitize=address -O1 -fno-omit-frame-pointer -g
 
