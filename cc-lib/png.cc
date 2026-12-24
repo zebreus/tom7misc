@@ -325,7 +325,7 @@ std::vector<uint8_t> PNG::EncodeInMemory(const ImageRGBA &img,
     // Flush incomplete pixels for the scanline.
     switch (bpp) {
     case 1: {
-      const int slack = img.Width() & 0b1111;
+      const int slack = img.Width() & 0b111;
       if (slack > 0) {
         current_byte <<= (0b1000 - slack);
         udata.W8(current_byte);

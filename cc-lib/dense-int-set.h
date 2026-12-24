@@ -160,7 +160,7 @@ struct DenseIntSet {
     return ret;
   }
 
-  // Just compute the size of the intersection with allocation.
+  // Just compute the size of the intersection without allocation.
   static size_t IntersectionSize(const DenseIntSet &a,
                                  const DenseIntSet &b) {
     const size_t limit = NumWords(std::min(a.radix, b.radix));

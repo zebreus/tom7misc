@@ -162,6 +162,30 @@ static void TestEncode16() {
   CheckRoundTrip(img);
 }
 
+static void TestEncodeWidths() {
+  // Indexed pixels are packed into bytes, so try every way that
+  // the end of a row can line up, at each of the packed bit depths.
+  for (int num_colors : {2, 4, 16}) {
+    std::vector<uint32_t> palette;
+    uint32_t cc = 0x00C0FFEE;
+    for (int i = 0; i < num_colors; i++) {
+      palette.push_back(cc);
+      cc = LFSRNext32(cc);
+    }
+
+    for (int width = 1; width <= 32; width++) {
+      ImageRGBA img(width, 16);
+      for (int y = 0; y < img.Height(); y++) {
+        for (int x = 0; x < img.Width(); x++) {
+          img.SetPixel32(x, y, palette[(x * 31337 ^ y) % num_colors]);
+        }
+      }
+
+      CheckRoundTrip(img);
+    }
+  }
+}
+
 static void TestGigantic() {
   Print("Make gigantic image...\n");
   ImageRGBA img(36700, 21200);
@@ -179,6 +203,7 @@ int main(int argc, char **argv) {
   TestEncode16();
   TestEncode4();
   TestEncode2();
+  TestEncodeWidths();
 
   TestGigantic();
 
