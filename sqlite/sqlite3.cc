@@ -42,8 +42,12 @@
 #define SQLITE_OMIT_LOAD_EXTENSION defined
 #define SQLITE_OMIT_COMPILEOPTION_DIAGS defined
 
-// fancy "windowed" functions that I don't use
+// fancy "windowed" functions that I don't use. This includes FILTER on
+// aggregates. These are reported as errors; see the stubs at the end.
 #define SQLITE_OMIT_WINDOWFUNC defined
+
+// CAST(x AS type). Also reported as an error, by the parser.
+#define SQLITE_OMIT_CAST defined
 
 // Doesn't work: Called from parser?
 // #define SQLITE_OMIT_VIEW defined
@@ -56,7 +60,8 @@
 #define SQLITE_OMIT_AUTOMATIC_INDEX defined
 
 // Insert or update (on conflict do update) support.
-// I don't use this because I'm too basic.
+// I don't use this because I'm too basic. Using it is reported as an
+// error; see the stub at the end. ("insert or replace" etc. still work.)
 #define SQLITE_OMIT_UPSERT defined
 
 // write-ahead-logging for highly concurrent writing
@@ -20600,15 +20605,14 @@ SQLITE_PRIVATE void sqlite3WindowFunctions(void);
 SQLITE_PRIVATE void sqlite3WindowChain(Parse*, Window*, Window*);
 SQLITE_PRIVATE Window *sqlite3WindowAssemble(Parse*, Window*, ExprList*, ExprList*, Token*);
 #else
-# define sqlite3WindowDelete(a,b)
 # define sqlite3WindowFunctions()
-# define sqlite3WindowAttach(a,b,c)
-// dummy implementation -tom7
-# define sqlite3WindowAssemble(a, b, c, d, e) nullptr
-# define sqlite3WindowChain(a, b, c)
-# define sqlite3WindowAlloc(a, b, c, d, e, f, g) nullptr
+// These are still used by the parser, so there are stubs for them at the
+// end of the file. -tom7
+SQLITE_PRIVATE void sqlite3WindowDelete(sqlite3*, Window*);
+SQLITE_PRIVATE Window *sqlite3WindowAlloc(Parse*, int, int, Expr*, int , Expr*, u8);
+SQLITE_PRIVATE void sqlite3WindowAttach(Parse*, Expr*, Window*);
+SQLITE_PRIVATE Window *sqlite3WindowAssemble(Parse*, Window*, ExprList*, ExprList*, Token*);
 #endif
-// But declare these, since they are used by the parser. -tom7
 SQLITE_PRIVATE void sqlite3WindowListDelete(sqlite3 *db, Window *p);
 
 /*
@@ -21667,7 +21671,8 @@ SQLITE_PRIVATE   void sqlite3UpsertDoUpdate(Parse*,Upsert*,Table*,Index*,int);
 SQLITE_PRIVATE   Upsert *sqlite3UpsertOfIndex(Upsert*,Index*);
 SQLITE_PRIVATE   int sqlite3UpsertNextIsIPK(Upsert*);
 #else
-#define sqlite3UpsertNew(u,v,w,x,y,z) ((Upsert*)0)
+// Still used by the parser, so there is a stub at the end of the file. -tom7
+SQLITE_PRIVATE   Upsert *sqlite3UpsertNew(sqlite3*,ExprList*,Expr*,ExprList*,Expr*,Upsert*);
 #define sqlite3UpsertDelete(x,y)
 #define sqlite3UpsertDup(x,y)         ((Upsert*)0)
 #define sqlite3UpsertOfIndex(x,y)     ((Upsert*)0)
@@ -94870,7 +94875,9 @@ case OP_RealAffinity: {                  /* in1 */
 }
 #endif
 
-#if !defined(SQLITE_OMIT_CAST) && !defined(SQLITE_OMIT_ANALYZE)
+// Port note: This was also conditional on SQLITE_OMIT_ANALYZE, which made
+// CAST silently do nothing in builds without ANALYZE.
+#ifndef SQLITE_OMIT_CAST
 /* Opcode: Cast P1 P2 * * *
 ** Synopsis: affinity(r[P1])
 **
@@ -176160,7 +176167,7 @@ static YYACTIONTYPE yy_reduce(
 {
   yymsp[-9].minor.yy555 = sqlite3SelectNew(pParse,yymsp[-7].minor.yy14,yymsp[-6].minor.yy203,yymsp[-5].minor.yy454,yymsp[-4].minor.yy14,yymsp[-3].minor.yy454,yymsp[-1].minor.yy14,yymsp[-8].minor.yy144,yymsp[0].minor.yy454);
   #ifdef SQLITE_OMIT_WINDOWFUNC
-  assert(!"WINDOW is disabled in this build.");
+  sqlite3WindowListDelete(pParse->db, yymsp[-2].minor.yy211);
   #else
   if( yymsp[-9].minor.yy555 ){
     yymsp[-9].minor.yy555->pWinDefn = yymsp[-2].minor.yy211;
@@ -176584,8 +176591,13 @@ static YYACTIONTYPE yy_reduce(
         break;
       case 188: /* expr ::= CAST LP expr AS typetoken RP */
 {
+  #ifdef SQLITE_OMIT_CAST
+  sqlite3ErrorMsg(pParse, "CAST not supported in this build");
+  yymsp[-5].minor.yy454 = yymsp[-3].minor.yy454;
+  #else
   yymsp[-5].minor.yy454 = sqlite3ExprAlloc(pParse->db, TK_CAST, &yymsp[-1].minor.yy0, 1);
   sqlite3ExprAttachSubtrees(pParse->db, yymsp[-5].minor.yy454, yymsp[-3].minor.yy454, 0);
+  #endif
 }
         break;
       case 189: /* expr ::= ID|INDEXED|JOIN_KW LP distinct exprlist RP */
@@ -177143,10 +177155,15 @@ static YYACTIONTYPE yy_reduce(
         break;
       case 314: /* windowdefn_list ::= windowdefn_list COMMA windowdefn */
 {
+  #ifdef SQLITE_OMIT_WINDOWFUNC
+  /* Both are null, since sqlite3WindowAlloc always fails. */
+  yylhsminor.yy211 = 0;
+  #else
   assert( yymsp[0].minor.yy211!=0 );
   sqlite3WindowChain(pParse, yymsp[0].minor.yy211, yymsp[-2].minor.yy211);
   yymsp[0].minor.yy211->pNextWin = yymsp[-2].minor.yy211;
   yylhsminor.yy211 = yymsp[0].minor.yy211;
+  #endif
 }
   yymsp[-2].minor.yy211 = yylhsminor.yy211;
         break;
@@ -178368,7 +178385,9 @@ SQLITE_PRIVATE const char sqlite3IsEbcdicIdChar[] = {
 /* Make the IdChar function accessible from ctime.c and alter.c */
 SQLITE_PRIVATE int sqlite3IsIdChar(u8 c){ return IdChar(c); }
 
-#ifndef SQLITE_OMIT_WINDOWFUNC
+// Port note: The keyword analysis below is needed even with
+// SQLITE_OMIT_WINDOWFUNC. Without it, WINDOW, OVER, and FILTER are always
+// keywords and can't be used as (e.g.) column names.
 /*
 ** Return the id of the next token in string (*pz). Before returning, set
 ** (*pz) to point to the byte following the parsed token.
@@ -178443,7 +178462,6 @@ static int analyzeFilterKeyword(const unsigned char *z, int lastToken){
   }
   return TK_ID;
 }
-#endif /* SQLITE_OMIT_WINDOWFUNC */
 
 /*
 ** Return the length (in bytes) of the token that begins at z[0].
@@ -178828,18 +178846,11 @@ SQLITE_PRIVATE int sqlite3RunParser(Parse *pParse, const char *zSql){
       pParse->nErr++;
       break;
     }
-#ifndef SQLITE_OMIT_WINDOWFUNC
     if( tokenType>=TK_WINDOW ){
       assert( tokenType==TK_SPACE || tokenType==TK_OVER || tokenType==TK_FILTER
            || tokenType==TK_ILLEGAL || tokenType==TK_WINDOW
            || tokenType==TK_QNUMBER
       );
-#else
-    if( tokenType>=TK_SPACE ){
-      assert( tokenType==TK_SPACE || tokenType==TK_ILLEGAL
-           || tokenType==TK_QNUMBER
-      );
-#endif /* SQLITE_OMIT_WINDOWFUNC */
       if( AtomicLoad(&db->u1.isInterrupted) ){
         pParse->rc = SQLITE_INTERRUPT;
         pParse->nErr++;
@@ -178860,7 +178871,6 @@ SQLITE_PRIVATE int sqlite3RunParser(Parse *pParse, const char *zSql){
           tokenType = TK_SEMI;
         }
         n = 0;
-#ifndef SQLITE_OMIT_WINDOWFUNC
       }else if( tokenType==TK_WINDOW ){
         assert( n==6 );
         tokenType = analyzeWindowKeyword((const u8*)&zSql[6]);
@@ -178870,7 +178880,6 @@ SQLITE_PRIVATE int sqlite3RunParser(Parse *pParse, const char *zSql){
       }else if( tokenType==TK_FILTER ){
         assert( n==6 );
         tokenType = analyzeFilterKeyword((const u8*)&zSql[6], lastTokenParsed);
-#endif /* SQLITE_OMIT_WINDOWFUNC */
       }else if( tokenType!=TK_QNUMBER ){
         Token x;
         x.z = zSql;
@@ -257389,9 +257398,66 @@ SQLITE_PRIVATE void sqlite3Analyze(Parse* pParse, Token* pName1, Token* pName2) 
 }
 #endif
 
+#ifdef SQLITE_OMIT_UPSERT
+// The parser calls this for every ON CONFLICT clause on an INSERT. Like the
+// real one, it owns its arguments. pNext is always null, since this is the
+// only way to make an Upsert.
+SQLITE_PRIVATE Upsert *sqlite3UpsertNew(
+  sqlite3 *db, ExprList *pTarget, Expr *pTargetWhere,
+  ExprList *pSet, Expr *pWhere, Upsert *pNext
+) {
+  sqlite3ErrorMsg(db->pParse, "ON CONFLICT clause not supported in this build");
+  sqlite3ExprListDelete(db, pTarget);
+  sqlite3ExprDelete(db, pTargetWhere);
+  sqlite3ExprListDelete(db, pSet);
+  sqlite3ExprDelete(db, pWhere);
+  return nullptr;
+}
+#endif
+
 #ifdef SQLITE_OMIT_WINDOWFUNC
-SQLITE_PRIVATE void sqlite3WindowListDelete(sqlite3 *db, Window *p) {
-  assert(!"WINDOW commands not supported in this build");
+// The parser still accepts OVER, WINDOW, and FILTER. Any use of them ends up
+// in Alloc or Attach, which report an error so that they aren't silently
+// ignored. These functions own their arguments, so they also free them.
+SQLITE_PRIVATE Window *sqlite3WindowAlloc(
+  Parse *pParse, int eType, int eStart, Expr *pStart,
+  int eEnd, Expr *pEnd, u8 eExclude
+) {
+  sqlite3ErrorMsg(pParse, "window functions not supported in this build");
+  sqlite3ExprDelete(pParse->db, pStart);
+  sqlite3ExprDelete(pParse->db, pEnd);
+  return nullptr;
 }
 
+// Only called with the result of sqlite3WindowAlloc, so the error has
+// already been reported.
+SQLITE_PRIVATE Window *sqlite3WindowAssemble(
+  Parse *pParse, Window *pWin, ExprList *pPartition,
+  ExprList *pOrderBy, Token *pBase
+) {
+  sqlite3ExprListDelete(pParse->db, pPartition);
+  sqlite3ExprListDelete(pParse->db, pOrderBy);
+  return pWin;
+}
+
+SQLITE_PRIVATE void sqlite3WindowAttach(Parse *pParse, Expr *p, Window *pWin) {
+  if (pWin != nullptr && pWin->eFrmType == TK_FILTER) {
+    sqlite3ErrorMsg(pParse, "FILTER not supported in this build");
+  } else {
+    sqlite3ErrorMsg(pParse, "window functions not supported in this build");
+  }
+  sqlite3WindowDelete(pParse->db, pWin);
+}
+
+// The parser creates Window objects itself for "FILTER (...)" and "OVER name".
+// Only these fields can be set.
+SQLITE_PRIVATE void sqlite3WindowDelete(sqlite3 *db, Window *p) {
+  if (p == nullptr) return;
+  sqlite3ExprDelete(db, p->pFilter);
+  sqlite3DbFree(db, p->zName);
+  sqlite3DbFree(db, p);
+}
+
+// The list is always empty, since sqlite3WindowAlloc always fails.
+SQLITE_PRIVATE void sqlite3WindowListDelete(sqlite3 *db, Window *p) {}
 #endif
