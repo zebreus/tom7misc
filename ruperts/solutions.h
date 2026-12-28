@@ -186,6 +186,7 @@ struct SolutionDB {
   static constexpr int NOPERT_METHOD_CHURRO = 8;
   static constexpr int NOPERT_METHOD_FLATTEN76 = 9;
   static constexpr int NOPERT_METHOD_REPAIR214_QUAD = 10;
+  static constexpr int NOPERT_METHOD_MINIMAX = 11;
 
   static const char *NopertMethodName(int m) {
     switch (m) {
@@ -199,6 +200,7 @@ struct SolutionDB {
     case NOPERT_METHOD_CHURRO: return "NOPERT_METHOD_CHURRO";
     case NOPERT_METHOD_FLATTEN76: return "NOPERT_METHOD_FLATTEN76";
     case NOPERT_METHOD_REPAIR214_QUAD: return "NOPERT_METHOD_REPAIR214_QUAD";
+    case NOPERT_METHOD_MINIMAX: return "NOPERT_METHOD_MINIMAX";
     default: return "UNKNOWN";
     }
   }
