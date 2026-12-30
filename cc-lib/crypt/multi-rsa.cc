@@ -22,7 +22,7 @@ bool MultiRSA::KeyEq(const Key &a, const Key &b) {
       a.d != b.d ||
       a.factors.size() != b.factors.size()) return false;
 
-  for (int i = 0; i < a.factors.size(); i++) {
+  for (size_t i = 0; i < a.factors.size(); i++) {
     if (a.factors[i].p != b.factors[i].p ||
         a.factors[i].exp != b.factors[i].exp ||
         a.factors[i].inv != b.factors[i].inv) {
@@ -170,7 +170,7 @@ int MultiRSA::BlockSize(const BigInt &modulus) {
 
 void MultiRSA::RawDecryptInPlace(const Key &key,
                                  std::span<uint8_t> buffer) {
-  int byte_len = BlockSize(key);
+  const size_t byte_len = BlockSize(key);
   CHECK(buffer.size() == byte_len) << "Wrong buffer size.";
 
   BigInt c = BigInt::FromBigEndianBytes(buffer);
@@ -182,7 +182,7 @@ void MultiRSA::RawDecryptInPlace(const Key &key,
 
 void MultiRSA::RawDecryptInPlaceCRT(const Key &key,
                                     std::span<uint8_t> buffer) {
-  int byte_len = BlockSize(key);
+  const size_t byte_len = BlockSize(key);
   CHECK(buffer.size() == byte_len) << "Wrong buffer size.";
 
   BigInt c = BigInt::FromBigEndianBytes(buffer);
@@ -213,7 +213,7 @@ void MultiRSA::RawDecryptInPlaceCRT(const Key &key,
 
 void MultiRSA::RawEncryptInPlace(const BigInt &n, const BigInt &e,
                                  std::span<uint8_t> buffer) {
-  int byte_len = BigInt::NumBytes(n);
+  const size_t byte_len = BigInt::NumBytes(n);
   CHECK(buffer.size() == byte_len) << "Wrong buffer size.";
 
   BigInt m = BigInt::FromBigEndianBytes(buffer);
@@ -265,7 +265,7 @@ std::vector<uint8_t> MultiRSA::EncodePKCS1(const MultiRSA::Key &key) {
   // at the end. It must be omitted if empty.
   std::vector<uint8_t> other_primes;
   if (is_multi) {
-    for (int i = 2; i < key.factors.size(); i++) {
+    for (size_t i = 2; i < key.factors.size(); i++) {
       const MultiRSA::PrimeFactor &factor = key.factors[i];
       std::vector<uint8_t> encoded =
         ASN1::EncodeSeq(ASN1::EncodeInt(factor.p),
@@ -428,7 +428,7 @@ std::vector<uint8_t> MultiRSA::SignSHA256(
             ASN1::EncodeNull()),
         ASN1::EncodeOctetString(hash));
 
-  const int blocksize = BlockSize(key);
+  const size_t blocksize = BlockSize(key);
 
   CHECK(blocksize >= digest_info.size() + 11) << "Key is too short to sign "
       "SHA-256 hash.";

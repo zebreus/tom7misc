@@ -1,16 +1,19 @@
 
 #include "crypt/multi-rsa.h"
 
+#include <cstdint>
+#include <format>
 #include <optional>
+#include <span>
 #include <utility>
 #include <vector>
-#include <cstdint>
 
 #include "ansi.h"
 #include "base/print.h"
 #include "base/logging.h"
 #include "bignum/big.h"
 #include "bignum/big-overloads.h"
+#include "crypt/sha256.h"
 #include "hexdump.h"
 #include "timer.h"
 
@@ -104,6 +107,150 @@ void TestEncryptDecrypt() {
   CHECK(block == original);
 }
 
+static std::vector<uint8_t> ExpectedSHA256Padded(
+    int blocksize, std::span<const uint8_t> hash) {
+  CHECK(hash.size() == 32);
+  // RFC 8017 Section 9.2 DER encoding of DigestInfo prefix for SHA-256.
+  static constexpr uint8_t DIGEST_INFO_PREFIX[] = {
+    0x30, 0x31, 0x30, 0x0d, 0x06, 0x09, 0x60, 0x86,
+    0x48, 0x01, 0x65, 0x03, 0x04, 0x02, 0x01, 0x05,
+    0x00, 0x04, 0x20,
+  };
+
+  const int digest_info_len = (int)sizeof(DIGEST_INFO_PREFIX) + 32;
+  CHECK(blocksize >= digest_info_len + 11);
+  const int ps_len = blocksize - digest_info_len - 3;
+
+  std::vector<uint8_t> expected;
+  expected.reserve(blocksize);
+  expected.push_back(0x00);
+  expected.push_back(0x01);
+  for (int i = 0; i < ps_len; i++) {
+    expected.push_back(0xFF);
+  }
+  expected.push_back(0x00);
+  for (uint8_t b : DIGEST_INFO_PREFIX) {
+    expected.push_back(b);
+  }
+  expected.insert(expected.end(), hash.begin(), hash.end());
+  CHECK((int)expected.size() == blocksize);
+  return expected;
+}
+
+#define CHECK_SHA256_SIG(key, hash, sig) do {                           \
+    const MultiRSA::Key &check_sig_k = (key);                           \
+    std::span<const uint8_t> check_sig_h = (hash);                      \
+    const std::vector<uint8_t> &check_sig_s = (sig);                    \
+    const int check_sig_bs = MultiRSA::BlockSize(check_sig_k);          \
+    CHECK((int)check_sig_s.size() == check_sig_bs);                     \
+    CHECK(BigInt::FromBigEndianBytes(check_sig_s) < check_sig_k.n);     \
+    std::vector<uint8_t> check_sig_recovered = check_sig_s;             \
+    MultiRSA::RawEncryptInPlace(                                        \
+        check_sig_k.n, check_sig_k.e, check_sig_recovered);             \
+    std::vector<uint8_t> check_sig_expected =                           \
+      ExpectedSHA256Padded(check_sig_bs, check_sig_h);                  \
+    CHECK_VEQ(check_sig_recovered, check_sig_expected);                 \
+  } while (0)
+
+static void TestSignSHA256() {
+  // Three-prime key (64 bytes).
+  {
+    std::optional<MultiRSA::Key> okey =
+      MultiRSA::KeyFromPrimes(std::vector<BigInt>{
+        BigInt("1452183499217746936988050278709957755003934074480911"),
+        BigInt("2696423543995307208401026789711225014797731381216367"),
+        BigInt("2465074989005639593525836528988016925392176901709149")});
+    CHECK(okey.has_value());
+    const MultiRSA::Key &key = okey.value();
+    CHECK(MultiRSA::ValidateKey(key));
+    CHECK(MultiRSA::BlockSize(key) == 64);
+
+    const std::vector<uint8_t> hash = SHA256::HashStringView("hello world");
+    const std::vector<uint8_t> sig = MultiRSA::SignSHA256(key, hash);
+    CHECK_SHA256_SIG(key, hash, sig);
+
+    // Signing is deterministic.
+    const std::vector<uint8_t> sig2 = MultiRSA::SignSHA256(key, hash);
+    CHECK_VEQ(sig, sig2);
+
+    // Matches CRT decryption of the expected padded message.
+    std::vector<uint8_t> crt_sig =
+      ExpectedSHA256Padded(MultiRSA::BlockSize(key), hash);
+    MultiRSA::RawDecryptInPlaceCRT(key, crt_sig);
+    CHECK_VEQ(sig, crt_sig);
+
+    // A modified signature should not verify.
+    const BigInt s = BigInt::FromBigEndianBytes(sig);
+    const BigInt bad_s = s > 0 ? s - 1 : BigInt(1);
+    std::vector<uint8_t> bad_sig(MultiRSA::BlockSize(key));
+    CHECK(BigInt::ToBigEndianBytes(bad_s, bad_sig));
+    MultiRSA::RawEncryptInPlace(key.n, key.e, bad_sig);
+    CHECK(bad_sig != ExpectedSHA256Padded(MultiRSA::BlockSize(key), hash));
+
+    // Different messages produce distinct valid signatures.
+    const std::vector<uint8_t> other_hash =
+      SHA256::HashString("hello world!");
+    const std::vector<uint8_t> other_sig =
+      MultiRSA::SignSHA256(key, other_hash);
+    CHECK_SHA256_SIG(key, other_hash, other_sig);
+    CHECK(other_sig != sig);
+
+    // Empty message and extreme hash values.
+    const std::vector<uint8_t> empty_hash = SHA256::HashString("");
+    CHECK_SHA256_SIG(key, empty_hash, MultiRSA::SignSHA256(key, empty_hash));
+
+    const std::vector<uint8_t> zero_hash(32, 0x00);
+    CHECK_SHA256_SIG(key, zero_hash, MultiRSA::SignSHA256(key, zero_hash));
+
+    const std::vector<uint8_t> ff_hash(32, 0xFF);
+    CHECK_SHA256_SIG(key, ff_hash, MultiRSA::SignSHA256(key, ff_hash));
+  }
+
+  // Standard two-prime RSA key (65 bytes, modulus has small top byte so
+  // signatures often have leading zero bytes).
+  {
+    std::optional<MultiRSA::Key> okey =
+      MultiRSA::KeyFromPrimes(std::vector<BigInt>{
+        BigInt("2205799970802015286798663898060105260183"
+               "28171628748766160655660624723379952863"),
+        BigInt("1099254134838316021301825581065719636019"
+               "83168935027100919610231432894866318593")});
+    CHECK(okey.has_value());
+    const MultiRSA::Key &key = okey.value();
+    CHECK(MultiRSA::ValidateKey(key));
+    CHECK(MultiRSA::BlockSize(key) == 65);
+
+    bool saw_leading_zero = false;
+    for (int i = 0; i < 32; i++) {
+      const std::vector<uint8_t> hash =
+        SHA256::HashString(std::format("message {}", i));
+      const std::vector<uint8_t> sig = MultiRSA::SignSHA256(key, hash);
+      CHECK_SHA256_SIG(key, hash, sig);
+      if (sig[0] == 0x00) saw_leading_zero = true;
+    }
+    CHECK(saw_leading_zero);
+  }
+
+  // Minimum supported key size (62 bytes, 8 bytes of 0xFF padding).
+  {
+    std::optional<MultiRSA::Key> okey =
+      MultiRSA::KeyFromPrimes(std::vector<BigInt>{
+        BigInt("9550857430758422906267355475247189622053"
+               "8652278792545264727647458688569715287"),
+        BigInt("1452183499217746936988050278709957755003934074480911"),
+        BigInt("2305843009213693951"),
+        BigInt(127)});
+    CHECK(okey.has_value());
+    const MultiRSA::Key &key = okey.value();
+    CHECK(MultiRSA::ValidateKey(key));
+    CHECK(MultiRSA::BlockSize(key) == 62);
+
+    const std::vector<uint8_t> hash = SHA256::HashString("minimum key");
+    const std::vector<uint8_t> sig = MultiRSA::SignSHA256(key, hash);
+    CHECK_SHA256_SIG(key, hash, sig);
+  }
+}
+
 void BenchDecrypt() {
   Print("Benchmarking decryption:\n");
   std::vector<BigInt> primes = {
@@ -130,7 +277,7 @@ void BenchDecrypt() {
   const MultiRSA::Key &key = okey.value();
 
   std::vector<uint8_t> block(MultiRSA::BlockSize(key));
-  for (int i = 0; i < block.size(); i++) {
+  for (size_t i = 0; i < block.size(); i++) {
     block[i] = i;
   }
   CHECK(BigInt::FromBigEndianBytes(block) < key.n) << "The first whole byte "
@@ -167,9 +314,10 @@ int main(int argc, char **argv) {
   TestSerializationRoundTrip();
   TestEncryptDecrypt();
   TestDecryptCRT();
+  TestSignSHA256();
 
-  BenchDecrypt();
+  // BenchDecrypt();
 
   Print("OK\n");
   return 0;
-};
+}

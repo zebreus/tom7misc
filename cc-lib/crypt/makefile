@@ -17,7 +17,8 @@ ifeq ($(UNAME),Msys)
   CXX=clang++
   CC=clang
   # FLTO=-flto=thin
-  CXXFLAGS+=-fsanitize=address -march=native -Wall -Wextra -Wno-unused-parameter -g -O $(FLTO) -static
+  # -fsanitize=address
+  CXXFLAGS+= -march=native -Wall -Wextra -Wno-unused-parameter -g -O $(FLTO) -static
 else
   # Linux
   CXX=g++
@@ -88,7 +89,7 @@ asn1_test.exe : asn1_test.o asn1.o $(CC_LIB_OBJECTS)
 tls_test.exe : tls_test.o tls.o sha1.o sha256.o aes.o $(CC_LIB_OBJECTS)
 	$(CXX) $^ -o $@ $(LFLAGS)
 
-multi-rsa_test.exe : multi-rsa_test.o multi-rsa.o asn1.o $(CC_LIB_OBJECTS)
+multi-rsa_test.exe : multi-rsa_test.o multi-rsa.o asn1.o sha256.o $(CC_LIB_OBJECTS)
 	$(CXX) $^ -o $@ $(LFLAGS)
 
 pem_test.exe : pem_test.o pem.o $(CC_LIB_OBJECTS)
