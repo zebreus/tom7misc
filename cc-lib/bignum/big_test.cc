@@ -1434,6 +1434,9 @@ static void TestRatSqrtBounds() {
     {.inv_epsilon = BigInt{"1011001110001111"},
      .xx = BigRat(13323377777, 77773)},
 
+    // Irrational, but the interval straddles a simple fraction that is
+    // not the root. Regression: this used the wrong side.
+    {.inv_epsilon = BigInt{100}, .xx = BigRat(24)},
   };
 
   for (const Testcase &test : testcases) {

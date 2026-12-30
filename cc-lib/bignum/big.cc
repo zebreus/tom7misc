@@ -1997,9 +1997,10 @@ BigRat::SqrtBounds(const BigRat &xx, const BigInt &inv_epsilon) {
         if (cmp == 0) {
           return std::make_pair(s.value(), s.value());
         } else if (cmp == -1) {
-          return std::make_pair(std::move(lb), std::move(s.value()));
-        } else {
+          // s is below the root.
           return std::make_pair(std::move(s.value()), std::move(ub));
+        } else {
+          return std::make_pair(std::move(lb), std::move(s.value()));
         }
       }
 
