@@ -103,6 +103,10 @@ bool MultiRSA::ValidateKey(const MultiRSA::Key &key, std::string *err) {
   {
     BigInt n{1};
     for (const PrimeFactor &factor : key.factors) {
+      if (factor.p <= 1) {
+        *err = "Factors must be greater than one.";
+        return false;
+      }
       n *= factor.p;
     }
     if (key.n != n) {
@@ -129,7 +133,7 @@ bool MultiRSA::ValidateKey(const MultiRSA::Key &key, std::string *err) {
 
     if (factor.exp != key.d % (factor.p - 1)) {
       if (err != nullptr)
-        *err = std::format("Wrong Exponent for factor #{}.",
+        *err = std::format("Wrong Exponent for factor #{} (p={}).",
                            i, factor.p.ToString());
       return false;
     }
@@ -147,7 +151,7 @@ bool MultiRSA::ValidateKey(const MultiRSA::Key &key, std::string *err) {
     }
     if (factor.inv != inv_check_opt.value()) {
       if (err != nullptr) {
-        *err = std::format("Exponent for factor #{} (p={}) is "
+        *err = std::format("Modular inverse for factor #{} (p={}) is "
                            "incorrect.", i, factor.p.ToString());
       }
       return false;
