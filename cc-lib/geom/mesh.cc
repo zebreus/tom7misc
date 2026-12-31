@@ -56,7 +56,8 @@ TriangularMesh3D LoadSTL(std::string_view filename) {
   std::vector<std::string> lines = Util::ReadFileToLines(filename);
   CHECK(!lines.empty()) << filename;
 
-  CHECK(Util::TryStripPrefix("solid ", &lines[0])) << filename;
+  // Name is optional, so solid might not be followed by whitespace.
+  CHECK(Util::TryStripPrefix("solid", &lines[0])) << filename;
   // Then just ignore the rest of the line.
   lines[0] = "";
 
@@ -318,7 +319,7 @@ void SaveAsSTL(const TriangularMesh3D &mesh, std::string_view filename,
     AppendFormat(&contents, "  endfacet\n");
   }
 
-  AppendFormat(&contents, "endsolid {}\n", name);
+  AppendFormat(&contents, "endsolid {}\n", solid_name);
   std::string f = (std::string)filename;
   Util::WriteFile(f, contents);
   if (!quiet) {
