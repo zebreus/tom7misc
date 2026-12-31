@@ -51,6 +51,23 @@ static void TestAccumulate() {
   CHECK_EQ(acc, NUM) << acc;
 }
 
+static void TestAccumulateNone() {
+  auto Add = [](const std::string &a,
+                const std::string &b) -> std::string {
+      // I suppose it could technically do Add(zero, zero), but we
+      // don't expect to.
+      LOG(FATAL) << "Add should not be called on an empty range!";
+      return "WRONG";
+    };
+
+  auto F = [](int64_t n, std::string *acc) {
+      LOG(FATAL) << "F should not be called on an empty range!";
+    };
+
+  CHECK(ParallelAccumulate<std::string>(0, "hi", Add, F, 12) ==
+        "hi");
+}
+
 static void TestMap() {
   {
     vector<int> v = { 3, 2, 1 };
@@ -209,6 +226,7 @@ int main(int argc, char **argv) {
   TestMap();
   TestMapi();
   TestAccumulate();
+  TestAccumulateNone();
   TestAsynchronously();
   TestSyncAsynchronously();
   TestInParallel();

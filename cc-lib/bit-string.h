@@ -213,6 +213,8 @@ BitString::BitString(size_t bits, bool bit) {
 }
 
 void BitString::Clear(bool bit) {
+  // Need to avoid memset if data is null.
+  if (bytes.empty()) return;
   memset(bytes.data(), bit ? 0xFF : 0x00, bytes.size());
 
   // Trailing bits must be zero. We need to branch on
@@ -224,7 +226,7 @@ void BitString::Clear(bool bit) {
 }
 
 void BitString::ResizeUninitialized(size_t bits) {
-  int num_bytes = Ceil(bits);
+  const size_t num_bytes = Ceil(bits);
   // (PERF: This actually does initialize, but prepping for
   // resize_and_overwrite).
   bytes.resize(num_bytes, 0);

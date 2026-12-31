@@ -101,40 +101,62 @@ Res ParallelAccumulate(int64_t num,
                        const Add &add,
                        const F &f,
                        int max_concurrency) {
+  if (num <= 0) return zero;
   if (max_concurrency > num) max_concurrency = num;
   // Need at least one thread for correctness.
   int num_threads = std::max(max_concurrency, 1);
-
-  std::mutex index_m;
-  // First num_threads indices are assigned from the start
-  int64_t next_index = num_threads;
 
   // Each thread gets its own accumulator so there's no need to
   // synchronize access.
   std::vector<Res> accs(num_threads, zero);
 
-  auto th = [&accs,
-             &index_m, &next_index, num, &f](int thread_num) {
-    // PERF consider creating the accumulator in the thread as
-    // a local, for numa etc.?
-    int my_idx = thread_num;
-    Res *my_acc = &accs[thread_num];
-    do {
-      // Do work, not holding any locks.
-      (void)f(my_idx, my_acc);
+  // We assign the first batches without locking.
+  const size_t first_batch_size =
+    std::max((size_t)(sqrtf(num) / num_threads), (size_t)1);
 
-      // Get next index, if any.
-      index_m.lock();
-      if (next_index == num) {
-        // All done. Don't increment counter so that other threads can
-        // notice this too.
+  std::mutex index_m;
+  // Skip preassigned batches.
+  int64_t next_index = num_threads * first_batch_size;
+
+  auto th = [&accs, num_threads, first_batch_size,
+             &index_m, &next_index, num, &f](int thread_num) {
+      // PERF consider creating the accumulator in the thread as a
+      // local, for numa etc.?
+      int64_t my_idx = thread_num * first_batch_size;
+      size_t my_batch_size = first_batch_size;
+      Res *my_acc = &accs[thread_num];
+
+      // At the head of the loop, we have the batch assigned to
+      // us.
+      do {
+        // Do the batch of work, not holding any locks.
+        for (size_t i = 0; i < my_batch_size; i++)
+          (void)f(my_idx++, my_acc);
+
+        // Get next batch, if any.
+        index_m.lock();
+        if (next_index == num) {
+          // All done. Don't increment counter so that other threads
+          // can notice this too.
+          index_m.unlock();
+          return;
+        }
+
+        // Batch if we have a lot of items left, like ParallelComp.
+        int64_t num_left = num - next_index;
+        my_batch_size = 1;
+        // Only consider batching if there are more remaining items
+        // than threads; otherwise we would starve threads for sure.
+        if (num_left > num_threads) {
+          my_batch_size = std::max((size_t)(sqrtf(num_left) / num_threads),
+                                   (size_t)1);
+        }
+        my_idx = next_index;
+        next_index += my_batch_size;
         index_m.unlock();
-        return;
-      }
-      my_idx = next_index++;
-      index_m.unlock();
-    } while (true);
-  };
+
+      } while (true);
+    };
 
   std::vector<std::thread> threads;
   threads.reserve(num_threads);
