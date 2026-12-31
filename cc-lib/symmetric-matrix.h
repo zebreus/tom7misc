@@ -37,7 +37,8 @@ T &SymmetricMatrix<T>::At(int row, int col) {
     std::swap(row, col);
   }
 
-  size_t idx = row * (row + 1) / 2 + col;
+  const size_t r = row;
+  const size_t idx = r * (r + 1) / 2 + col;
   return values[idx];
 }
 
@@ -47,7 +48,8 @@ const T &SymmetricMatrix<T>::At(int row, int col) const {
     std::swap(row, col);
   }
 
-  size_t idx = row * (row + 1) / 2 + col;
+  const size_t r = row;
+  const size_t idx = r * (r + 1) / 2 + col;
   return values[idx];
 }
 
