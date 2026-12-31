@@ -119,7 +119,7 @@ std::vector<uint8_t> ASN1::EncodeBitString(
   AppendVec(&result, ASN1::EncodeLength(1 + content.size()));
   result.push_back((uint8_t)trailing_unused_bits);
 
-  for (int i = 0; i < content.size(); i++) {
+  for (size_t i = 0; i < content.size(); i++) {
     uint8_t b = content[i];
     if (i == content.size() - 1) {
       b >>= trailing_unused_bits;

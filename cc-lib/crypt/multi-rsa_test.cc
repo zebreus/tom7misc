@@ -69,7 +69,7 @@ void TestDecryptCRT() {
   const MultiRSA::Key &key = okey.value();
 
   std::vector<uint8_t> block(MultiRSA::BlockSize(key));
-  for (int i = 0; i < block.size(); i++) {
+  for (size_t i = 0; i < block.size(); i++) {
     block[i] = i;
   }
   CHECK(BigInt::FromBigEndianBytes(block) < key.n) << "The first whole byte "
@@ -93,7 +93,7 @@ void TestEncryptDecrypt() {
   const MultiRSA::Key &key = okey.value();
 
   std::vector<uint8_t> block(MultiRSA::BlockSize(key));
-  for (int i = 0; i < block.size(); i++) {
+  for (size_t i = 0; i < block.size(); i++) {
     block[i] = i;
   }
   CHECK(BigInt::FromBigEndianBytes(block) < key.n) << "The first whole byte "
@@ -173,10 +173,10 @@ static void TestSignSHA256() {
     const std::vector<uint8_t> sig2 = MultiRSA::SignSHA256(key, hash);
     CHECK_VEQ(sig, sig2);
 
-    // Matches CRT decryption of the expected padded message.
+    // Matches decryption of the expected padded message.
     std::vector<uint8_t> crt_sig =
       ExpectedSHA256Padded(MultiRSA::BlockSize(key), hash);
-    MultiRSA::RawDecryptInPlaceCRT(key, crt_sig);
+    MultiRSA::RawDecryptInPlace(key, crt_sig);
     CHECK_VEQ(sig, crt_sig);
 
     // A modified signature should not verify.
@@ -316,7 +316,7 @@ int main(int argc, char **argv) {
   TestDecryptCRT();
   TestSignSHA256();
 
-  // BenchDecrypt();
+  BenchDecrypt();
 
   Print("OK\n");
   return 0;
