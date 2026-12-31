@@ -546,7 +546,7 @@ std::string Util::RemoveCharsMatching(
     std::string_view s, const F &f) {
   std::string ret;
   ret.reserve(s.size());
-  for (int i = 0; i < (int)s.size(); i++) {
+  for (size_t i = 0; i < s.size(); i++) {
     char c = s[i];
     if (!f(c)) ret.push_back(c);
   }

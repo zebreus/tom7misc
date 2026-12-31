@@ -148,7 +148,7 @@ std::string Util::HexString(std::string_view s,
 
   string out;
   out.reserve(s.size() * (2 + pfx.size()) + (s.size() - 1) * sep.size());
-  for (int i = 0; i < (int)s.size(); i++) {
+  for (size_t i = 0; i < s.size(); i++) {
     char c = s[i];
     if (i != 0) out += sep;
     out += pfx;
@@ -855,7 +855,7 @@ vector<uint64> Util::ReadUint64File(std::string_view filename) {
   vector<uint64> ret;
   ret.reserve(bytes.size() / 8);
   uint64 w = 0ULL;
-  for (int i = 0; i < (int)bytes.size(); i++) {
+  for (size_t i = 0; i < bytes.size(); i++) {
     w <<= 8;
     w |= bytes[i];
     if ((i & 7) == 7) {
