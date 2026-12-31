@@ -790,7 +790,7 @@ Factorization::ReferenceFactorize(uint64_t x) {
 // Simple version for small ints. The product of the elements is n.
 // n must be positive. Aborts on overflow, etc.
 std::vector<int> Factorization::SimpleFactorize(int n) {
-  CHECK(n >= 0);
+  CHECK(n > 0);
   if (n == 1) return {};
 
   std::vector<int> ret;

@@ -147,8 +147,7 @@ int EditDistance::Ukkonen(const string &s1, const string &s2, int threshold) {
 
   // Cost must be at least the difference in length between the two strings,
   // so if this is more than the threshold, the answer is the threshold.
-  // XXX could be <= ?
-  if (threshold < nd) {
+  if (threshold <= nd) {
     return threshold;
   }
 

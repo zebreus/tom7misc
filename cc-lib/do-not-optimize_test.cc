@@ -18,13 +18,16 @@ static std::string Reverse(std::string s) {
   char *buf = (char*)malloc(s.size());
   for (int i = 0; i < (int)s.size(); i++)
     buf[i] = s[s.size() - 1 - i];
-  return std::string(buf, s.size());
+  std::string ret = std::string(buf, s.size());
+  free(buf);
+  return ret;
 }
 
 // Not much we can do here except check that it compiles.
 // But we also check that the executable itself has the
 // string constant somewhere within. This of course is not
-// guaranteed by the
+// guaranteed by the language or compiler; it's really just
+// a smoke test.
 int main(int argc, char **argv) {
   // Make sure it's longer than SSO threshold so that it's likely
   // to be in the binary as a string literal.

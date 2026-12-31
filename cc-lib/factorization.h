@@ -39,10 +39,10 @@ struct Factorization {
   // already produce unique factors.
   static void NormalizeFactors(std::vector<std::pair<uint64_t, int>> *factors);
 
-  // Exact primality test (Lucas).
+  // Exact primality test (deterministic Miller-Rabin).
   static bool IsPrime(uint64_t n);
 
-  // Return n or the next number larger than n that is prime.
+  // Return the next number larger than n that is prime.
   // n must be < 18446744073709551557, the largest 64-bit prime.
   // Not fast! Currently just running IsPrime on odd numbers.
   static uint64_t NextPrime(uint64_t n);
