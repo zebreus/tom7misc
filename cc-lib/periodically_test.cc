@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "base/logging.h"
+#include "base/print.h"
 #include "timer.h"
 
 // We could do better here (e.g. see how much total time is taken)
@@ -17,13 +18,13 @@ static void WatchTest() {
   Timer run_timer;
   while (count < 10) {
     if (pe.ShouldRun()) {
-      printf("%d\n", count);
+      Print("{}\n", count);
       count++;
     }
   }
 
   double sec = run_timer.Seconds();
-  printf("Took %.2f sec. Expect 2.25.\n", sec);
+  Print("Took {:.2f} sec. Expect 2.25.\n", sec);
   // Would be more wrong for this to be too low than too high.
   CHECK(sec >= 1.75 && sec < 6.0) << sec;
 }
@@ -37,7 +38,7 @@ static void ThreadedWatchTest() {
     threads.emplace_back([&pe, &count]() {
         while (count.load() < 20) {
           if (pe.ShouldRun()) {
-            printf("%d\n", count.load());
+            Print("{}\n", count.load());
             count++;
           }
         }
@@ -46,9 +47,22 @@ static void ThreadedWatchTest() {
   threads.clear();
 
   double sec = run_timer.Seconds();
-  printf("Took %.2f sec. Expect ~2.25.\n", sec);
+  Print("Took {:.2f} sec. Expect ~2.25.\n", sec);
   // Would be more wrong for this to be too low than too high.
   CHECK(sec >= 1.75 && sec < 6.0) << sec;
+}
+
+// Regression: This used to take the mutex while already holding it.
+static void SetPeriod() {
+  Print("SetPeriod test.\n");
+  Periodically p(0.1);
+  p.SetPeriod(0.2);
+  bool done = false;
+  while (!done) {
+    p.RunIf([&]{
+        done = true;
+    });
+  }
 }
 
 
@@ -56,6 +70,7 @@ int main(int argc, char **argv) {
   WatchTest();
 
   ThreadedWatchTest();
+  SetPeriod();
 
   printf("OK\n");
   return 0;

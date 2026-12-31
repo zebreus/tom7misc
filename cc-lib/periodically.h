@@ -87,9 +87,7 @@ struct Periodically {
 
   void Reset() {
     std::unique_lock ml(m);
-    paused = false;
-    next_run = std::chrono::steady_clock::now() + wait_period;
-    times_run = 0;
+    ResetWithLock();
   }
 
   // Sets the wait period, and resets the timer, so the next run
@@ -98,7 +96,7 @@ struct Periodically {
     std::unique_lock ml(m);
     using namespace std::chrono_literals;
     wait_period = std::chrono::duration_cast<dur>(1s * seconds);
-    Reset();
+    ResetWithLock();
   }
 
   // Run in this many seconds, but then return to the current period.
@@ -136,6 +134,12 @@ struct Periodically {
   // It is never actually called because of guaranteed copy elision.
   Periodically(const Periodically& other) {
     assert(!"attempt to copy Periodically");
+  }
+
+  void ResetWithLock() {
+    paused = false;
+    next_run = std::chrono::steady_clock::now() + wait_period;
+    times_run = 0;
   }
 
   using dur = std::chrono::steady_clock::duration;
