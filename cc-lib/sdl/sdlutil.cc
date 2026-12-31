@@ -1731,6 +1731,6 @@ void sdlutil::FillTriangle32(SDL_Surface *surf,
     // Note some loss of precision here, and use of floating point. :/
     const int x = x1 + ((float)(y2 - y1) / (float)(y3 - y1)) * (x3 - x1);
     BresenhamTriangle32(surf, x1, y1, x2, y2, x, color);
-    BresenhamTriangle32(surf, x3, y3, x2, y2, x, ~color);
+    BresenhamTriangle32(surf, x3, y3, x2, y2, x, color);
   }
 }
