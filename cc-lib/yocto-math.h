@@ -110,7 +110,7 @@ inline T bias(T a, T bias);
 template <typename T>
 inline T gain(T a, T gain);
 template <typename I>
-inline int pow2(int a);
+inline I pow2(I a);
 
 }  // namespace yocto
 
@@ -917,7 +917,7 @@ inline T gain(T a, T gain) {
 }
 template <typename I>
 inline I pow2(I a) {
-  return 1 << a;
+  return (I)1 << a;
 }
 
 }  // namespace yocto
