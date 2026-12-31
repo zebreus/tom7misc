@@ -400,7 +400,7 @@ static void TestPathInterpreter() {
 }
 
 static void TestParseText() {
-  static constexpr std::string_view TEXT_SVG = R"@@(
+  static constexpr std::string_view TEXT_SVG = R"||(
   <?xml version="1.0" encoding="UTF-8"?>
   <svg xmlns="http://www.w3.org/2000/svg" version="1.1" viewBox="0 0 432 432">
     <g>
@@ -412,7 +412,7 @@ static void TestParseText() {
       </text>
     </g>
   </svg>
-  )@@";
+  )||";
 
   SVG::Doc doc = PARSE_OR_DIE(TEXT_SVG);
   PrintDoc(doc);
@@ -485,14 +485,14 @@ static void TestText() {
     // Note: We expect to parse this, but SVGs like this
     // are prone to ambiguity/misinterpretation in rendering:
     SVG::Doc doc = PARSE_OR_DIE(
-      R"@@(
+      R"||(
         <svg>
           <text x="5.0" y="15">
             <tspan x="10">A</tspan>
             <tspan fill="#ff0000">B</tspan>
           </text>
         </svg>
-      )@@"
+      )||"
     );
 
     const SVG::G *g = std::get_if<SVG::G>(&doc.root.v);
