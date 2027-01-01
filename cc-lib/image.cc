@@ -421,8 +421,8 @@ void ImageRGBA::BlendRect(int x, int y, int w, int h,
                           uint8 r, uint8 g, uint8 b, uint8 a) {
   // Easy to clip this to the screen. We could call an unclipped
   // version of BlendPixel here.
-  if (y < 0) { w += y; y = 0; }
-  if (x < 0) { h += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x < 0) { w += x; x = 0; }
 
   const int yover = (y + h) - height;
   if (yover > 0) h -= yover;
@@ -446,8 +446,8 @@ void ImageRGBA::BlendRect32(int x, int y, int w, int h, uint32 color) {
 void ImageRGBA::FillRect32(int x, int y, int w, int h, uint32 color) {
   // Easy to clip this to the screen. We could call an unclipped
   // version of BlendPixel here.
-  if (y < 0) { w += y; y = 0; }
-  if (x < 0) { h += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x < 0) { w += x; x = 0; }
 
   const int yover = (y + h) - height;
   if (yover > 0) h -= yover;
@@ -1052,7 +1052,7 @@ void ImageRGBA::BlendThickCircleAA32(float x, float y, float circle_radius,
 
   // Degenerate.
   if (inner_radius <= 0.0f)
-    return BlendFilledCircleAA32(x, y, inner_radius, color);
+    return BlendFilledCircleAA32(x, y, outer_radius, color);
 
   const int xmin = std::max(0, (int)std::floor(x - outer_radius));
   const int ymin = std::max(0, (int)std::floor(y - outer_radius));
@@ -2050,8 +2050,9 @@ Image1::Image1(const std::vector<bool> &alpha, int width, int height) :
   }
 }
 
-Image1::Image1(int width, int height) : width(width), height(height),
-                                        bits(NumWords((size_t)width * height), 0) {
+Image1::Image1(int width, int height) :
+  width(width), height(height),
+  bits(NumWords((size_t)width * height), 0) {
   // printf("%d x %d stored in %d words\n", width, height, (int)bits.size());
 }
 
@@ -2166,9 +2167,8 @@ void Image1::CopyImage(int x, int y, const Image1 &other) {
 
 
 void Image1::SetRect(int x, int y, int w, int h, bool value) {
-
-  if (y < 0) { w += y; y = 0; }
-  if (x < 0) { h += x; x = 0; }
+  if (y < 0) { h += y; y = 0; }
+  if (x < 0) { w += x; x = 0; }
 
   const int yover = (y + h) - height;
   if (yover > 0) h -= yover;
@@ -2184,8 +2184,10 @@ void Image1::SetRect(int x, int y, int w, int h, bool value) {
   }
 }
 
-Image1::Image1(int width, std::string_view s) : Image1(width, s.size() / width) {
-  CHECK(width * height == (int)s.size()) << "s's length must be divisible by the width";
+Image1::Image1(int width, std::string_view s) :
+  Image1(width, s.size() / width) {
+  CHECK(width * height == (int)s.size()) << "s's length must be divisible "
+    "by the width";
   for (int y = 0; y < height; y++) {
     for (int x = 0; x < width; x++) {
       SetPixel(x, y, s[0] == '@');

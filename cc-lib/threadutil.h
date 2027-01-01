@@ -623,9 +623,14 @@ struct Asynchronously {
         {
           std::unique_lock<std::mutex> ul(m);
           threads_active--;
+          // This may activate one waiting call (or the destructor).
+          // We do this under the lock since we don't want the
+          // destructor to invalidate the condition variable itself
+          // if we are the last thread!
+          // PERF: Consider notify_one, though we need to deal with
+          // the case where the destructor consumes the notification.
+          cond.notify_all();
         }
-        // This may activate one waiting call (or the destructor).
-        cond.notify_one();
       }};
     t.detach();
   }
