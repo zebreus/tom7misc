@@ -226,8 +226,8 @@ void TopN<T, Cmp>::PushInternal(U &&v, T *dropped) {  // NOLINT(build/c++11)
     if (elements_.size() == limit_ + 1) {
       // Transition from unsorted vector to a heap.
       std::make_heap(elements_.begin(), elements_.end(), cmp_);
-      if (dropped) *dropped = std::move(elements_.front());
       std::pop_heap(elements_.begin(), elements_.end(), cmp_);
+      if (dropped) *dropped = std::move(elements_.back());
       state_ = HEAP_SORTED;
     }
   } else {
@@ -235,8 +235,8 @@ void TopN<T, Cmp>::PushInternal(U &&v, T *dropped) {  // NOLINT(build/c++11)
     if (cmp_(v, elements_.front())) {
       elements_.back() = std::forward<U>(v);  // NOLINT(build/c++11)
       std::push_heap(elements_.begin(), elements_.end(), cmp_);
-      if (dropped) *dropped = std::move(elements_.front());
       std::pop_heap(elements_.begin(), elements_.end(), cmp_);
+      if (dropped) *dropped = std::move(elements_.back());
     } else {
       if (dropped) *dropped = std::forward<U>(v);  // NOLINT(build/c++11)
     }

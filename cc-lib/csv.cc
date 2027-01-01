@@ -16,6 +16,11 @@
 //     not be in an anonymous namespace!)
 //   - Fixed up warnings for clangd.
 //   - Deleted some dead code (e.g. many complex hedley macros)
+//   - Remove worker-based read_csv, which had a number of
+//     bugs (race conditions, re-parsing after EOF).
+//   - Better handling of newlines, like CRLF across chunk
+//     bondaries (which inserted phantom row)
+//   - Better treatment of boundary conditions
 
 #include "csv.h"
 
@@ -97,11 +102,17 @@ SOFTWARE.
 
 static size_t get_file_size(std::string_view filename) {
   std::ifstream infile(std::string(filename), std::ios::binary);
+  if (!infile.is_open()) return 0;
   const auto start = infile.tellg();
   infile.seekg(0, std::ios::end);
   const auto end = infile.tellg();
+  if (!infile || start == std::streampos(-1) || end == std::streampos(-1)) {
+    return 0;
+  }
+  const std::streamoff size = end - start;
+  if (size < 0) return 0;
 
-  return end - start;
+  return (size_t)size;
 }
 
 /* Copyright 2017 https://github.com/mandreyel
@@ -5178,6 +5189,10 @@ protected:
     ///@{
     bool _eof = false;
 
+    /** Whether or not an attempt to find Unicode BOM has been made */
+    bool unicode_bom_scan = false;
+    bool _utf8_bom = false;
+
     /** The size of the incoming CSV */
     size_t source_size = 0;
     ///@}
@@ -5187,9 +5202,9 @@ protected:
 
     /** Parse the current chunk of data *
      *
-     *  @returns How many character were read that are part of complete rows
+     *  @returns How many characters were read that are part of complete rows
      */
-    size_t parse();
+    size_t parse(bool is_final = true);
 
     /** Create a new RawCSVDataPtr for a new chunk of data */
     void reset_data_ptr();
@@ -5200,13 +5215,11 @@ private:
     WhitespaceMap _ws_flags;
     bool quote_escape = false;
     bool field_has_double_quote = false;
+    bool has_custom_field = false;
+    std::string custom_field;
 
     /** Where we are in the current data block */
     size_t data_pos = 0;
-
-    /** Whether or not an attempt to find Unicode BOM has been made */
-    bool unicode_bom_scan = false;
-    bool _utf8_bom = false;
 
     /** Where complete rows should be pushed to */
     RowCollection* _records = nullptr;
@@ -5257,9 +5270,6 @@ public:
     void next(size_t bytes = ITERATION_CHUNK_SIZE) override {
         if (this->eof()) return;
 
-        this->reset_data_ptr();
-        this->data_ptr->_data = std::make_shared<std::string>();
-
         if (source_size == 0) {
             const auto start = _source.tellg();
             _source.seekg(0, std::ios::end);
@@ -5269,27 +5279,55 @@ public:
             source_size = end - start;
         }
 
-        // Read data into buffer
-        size_t length = std::min(source_size - stream_pos, bytes);
-        std::unique_ptr<char[]> buff(new char[length]);
-        _source.seekg(stream_pos, std::ios::beg);
-        _source.read(buff.get(), length);
-        stream_pos = _source.tellg();
-        ((std::string*)(this->data_ptr->_data.get()))->assign(buff.get(), length);
+        const size_t start_pos = this->stream_pos;
+        const bool saved_bom_scan = this->unicode_bom_scan;
+        const bool saved_utf8_bom = this->_utf8_bom;
+        size_t chunk_size = bytes > 0 ? bytes : ITERATION_CHUNK_SIZE;
 
-        // Create string_view
-        this->data_ptr->data = *((std::string*)this->data_ptr->_data.get());
+        while (true) {
+            this->stream_pos = start_pos;
+            this->unicode_bom_scan = saved_bom_scan;
+            this->_utf8_bom = saved_utf8_bom;
+            this->reset_data_ptr();
+            this->data_ptr->_data = std::make_shared<std::string>();
 
-        // Parse
-        this->current_row = CSVRow(this->data_ptr);
-        size_t remainder = this->parse();
+            // Read data into buffer
+            const size_t remaining = source_size - stream_pos;
+            const size_t length = std::min(remaining, chunk_size);
+            std::unique_ptr<char[]> buff(new char[length]);
+            _source.seekg(stream_pos, std::ios::beg);
+            _source.read(buff.get(), length);
+            stream_pos = _source.tellg();
+            ((std::string*)(this->data_ptr->_data.get()))->assign(
+                buff.get(), length);
 
-        if (stream_pos == source_size || no_chunk()) {
-            this->_eof = true;
-            this->end_feed();
-        }
-        else {
-            this->stream_pos -= (length - remainder);
+            // Create string_view
+            this->data_ptr->data = *((std::string*)this->data_ptr->_data.get());
+
+            // Parse
+            this->current_row = CSVRow(this->data_ptr);
+            const bool is_final = (stream_pos == source_size || no_chunk());
+            const size_t remainder = this->parse(is_final);
+
+            if (is_final) {
+                this->_eof = true;
+                this->end_feed();
+                return;
+            }
+
+            if (remainder > 0) {
+                this->stream_pos -= (length - remainder);
+                return;
+            }
+
+            // No complete row fit in this chunk; grow the chunk and retry.
+            if (chunk_size >= remaining) {
+                this->_eof = true;
+                this->end_feed();
+                return;
+            }
+            chunk_size =
+                (chunk_size > remaining / 2) ? remaining : chunk_size * 2;
         }
     }
 
@@ -5423,11 +5461,7 @@ class CSVReader {
   CSVReader(CSVReader &&) = default;                // Move constructor
   CSVReader &operator=(const CSVReader &) = delete; // No copy assignment
   CSVReader &operator=(CSVReader &&other) = default;
-  ~CSVReader() {
-    if (this->read_csv_worker.joinable()) {
-      this->read_csv_worker.join();
-    }
-  }
+  ~CSVReader() = default;
 
   /** @name Retrieving CSV Rows */
   ///@{
@@ -5504,15 +5538,9 @@ private:
     /** Whether or not rows before header were trimmed */
     bool header_trimmed = false;
 
-    /** @name Multi-Threaded File Reading: Flags and State */
-    ///@{
-    std::thread read_csv_worker; /**< Worker thread for read_csv() */
-    ///@}
-
     /** Read initial chunk to get metadata */
     void initial_read() {
-        this->read_csv_worker = std::thread(&CSVReader::read_csv, this, ITERATION_CHUNK_SIZE);
-        this->read_csv_worker.join();
+        this->read_csv(ITERATION_CHUNK_SIZE);
     }
 
     void trim_header();
@@ -5966,7 +5994,8 @@ CSV_INLINE void IBasicCSVParser::end_feed() {
         && parse_flag(this->data_ptr->data.back()) == ParseFlags::DELIMITER;
 
     // Push field
-    if (this->field_length > 0 || empty_last_field) {
+    if (this->field_length > 0 || empty_last_field ||
+        this->field_start != UNINITIALIZED_FIELD) {
         this->push_field();
     }
 
@@ -6002,7 +6031,19 @@ CSV_INLINE void IBasicCSVParser::parse_field() noexcept {
 CSV_INLINE void IBasicCSVParser::push_field()
 {
     // Update
-    if (field_has_double_quote) {
+    if (has_custom_field) {
+        this->data_ptr->double_quote_fields[fields->size()] =
+            std::move(this->custom_field);
+        this->custom_field.clear();
+        has_custom_field = false;
+        field_has_double_quote = false;
+        fields->emplace_back(
+            field_start == UNINITIALIZED_FIELD ? 0 : (unsigned int)field_start,
+            field_length,
+            true
+        );
+    }
+    else if (field_has_double_quote) {
         fields->emplace_back(
             field_start == UNINITIALIZED_FIELD ? 0 : (unsigned int)field_start,
             field_length,
@@ -6026,9 +6067,14 @@ CSV_INLINE void IBasicCSVParser::push_field()
 }
 
 /** @return The number of characters parsed that belong to complete rows */
-CSV_INLINE size_t IBasicCSVParser::parse() {
+CSV_INLINE size_t IBasicCSVParser::parse(bool is_final) {
 
     this->quote_escape = false;
+    this->field_start = UNINITIALIZED_FIELD;
+    this->field_length = 0;
+    this->field_has_double_quote = false;
+    this->has_custom_field = false;
+    this->custom_field.clear();
     this->data_pos = 0;
     this->current_row_start() = 0;
     this->trim_utf8_bom();
@@ -6042,13 +6088,23 @@ CSV_INLINE size_t IBasicCSVParser::parse() {
             break;
 
         case ParseFlags::NEWLINE:
-            this->data_pos++;
+            // If a non-final chunk ends in '\r', defer this row to the next
+            // chunk so a split CRLF does not create a bogus blank row.
+            if (in[this->data_pos] == '\r') {
+                if (this->data_pos + 1 == in.size() && !is_final) {
+                    return this->current_row_start();
+                }
 
-            // Catches CRLF (or LFLF)
-            if (this->data_pos < in.size() && parse_flag(in[this->data_pos]) == ParseFlags::NEWLINE)
                 this->data_pos++;
+                if (this->data_pos < in.size() && in[this->data_pos] == '\n') {
+                    this->data_pos++;
+                }
+            } else {
+                this->data_pos++;
+            }
 
-            // End of record -> Write record
+            // End of record -> Write record. Blank lines are preserved as
+            // a single empty field, consistently for LF, CR, and CRLF.
             this->push_field();
             this->push_row();
 
@@ -6061,7 +6117,15 @@ CSV_INLINE size_t IBasicCSVParser::parse() {
             break;
 
         case ParseFlags::QUOTE_ESCAPE_QUOTE:
-            if (data_pos + 1 == in.size()) return this->current_row_start();
+            if (data_pos + 1 == in.size()) {
+                if (!is_final) {
+                    return this->current_row_start();
+                }
+
+                quote_escape = false;
+                data_pos++;
+                break;
+            }
             else if (data_pos + 1 < in.size()) {
                 auto next_ch = parse_flag(in[data_pos + 1]);
                 if (next_ch >= ParseFlags::DELIMITER) {
@@ -6078,9 +6142,60 @@ CSV_INLINE size_t IBasicCSVParser::parse() {
                 }
             }
 
-            // Case: Unescaped single quote => not strictly valid but we'll keep it
-            this->field_length++;
+            // Close the quoted field on a lone quote and append any trailing
+            // characters before the next delimiter or newline unquoted.
+            quote_escape = false;
             data_pos++;
+            {
+                const size_t trailing_start = data_pos;
+                while (data_pos < in.size() &&
+                       parse_flag(in[data_pos]) < ParseFlags::DELIMITER) {
+                    data_pos++;
+                }
+
+                size_t trailing_end = data_pos;
+                while (trailing_end > trailing_start &&
+                       ws_flag(in[trailing_end - 1])) {
+                    trailing_end--;
+                }
+
+                if (trailing_end > trailing_start) {
+                    this->custom_field.clear();
+                    if (field_start != UNINITIALIZED_FIELD &&
+                        field_length > 0) {
+                        std::string_view quoted = in.substr(
+                            current_row_start() + field_start, field_length);
+                        if (field_has_double_quote) {
+                            bool prev_ch_quote = false;
+                            for (size_t i = 0; i < quoted.size(); i++) {
+                                if (parse_flag(quoted[i]) ==
+                                    ParseFlags::QUOTE) {
+                                    if (prev_ch_quote) {
+                                        prev_ch_quote = false;
+                                        continue;
+                                    } else {
+                                        prev_ch_quote = true;
+                                    }
+                                }
+                                this->custom_field += quoted[i];
+                            }
+                        } else {
+                            this->custom_field.append(quoted);
+                        }
+                    }
+
+                    this->custom_field.append(
+                        in.substr(trailing_start,
+                                  trailing_end - trailing_start));
+                    if (field_start == UNINITIALIZED_FIELD) {
+                        field_start =
+                            (int)(trailing_start - current_row_start());
+                    }
+                    this->field_length = this->custom_field.size();
+                    this->field_has_double_quote = true;
+                    this->has_custom_field = true;
+                }
+            }
 
             break;
 
@@ -6130,33 +6245,68 @@ CSV_INLINE void IBasicCSVParser::trim_utf8_bom() {
 }
 
 CSV_INLINE void MmapParser::next(size_t bytes = ITERATION_CHUNK_SIZE) {
-    // Reset parser state
-    this->field_start = UNINITIALIZED_FIELD;
-    this->field_length = 0;
-    this->reset_data_ptr();
+    if (this->eof()) return;
 
-    // Create memory map
-    size_t length = std::min(this->source_size - this->mmap_pos, bytes);
-    std::error_code error;
-    this->data_ptr->_data = std::make_shared<mio::basic_mmap_source<char>>(mio::make_mmap_source(this->_filename, this->mmap_pos, length, error));
-    this->mmap_pos += length;
-    if (error) throw error;
-
-    auto mmap_ptr = (mio::basic_mmap_source<char>*)(this->data_ptr->_data.get());
-
-    // Create string view
-    this->data_ptr->data = std::string_view(mmap_ptr->data(), mmap_ptr->length());
-
-    // Parse
-    this->current_row = CSVRow(this->data_ptr);
-    size_t remainder = this->parse();
-
-    if (this->mmap_pos == this->source_size || no_chunk()) {
+    if (this->mmap_pos >= this->source_size) {
         this->_eof = true;
-        this->end_feed();
+        return;
     }
 
-    this->mmap_pos -= (length - remainder);
+    const size_t start_pos = this->mmap_pos;
+    const bool saved_bom_scan = this->unicode_bom_scan;
+    const bool saved_utf8_bom = this->_utf8_bom;
+    size_t chunk_size = bytes > 0 ? bytes : ITERATION_CHUNK_SIZE;
+
+    while (true) {
+        // Reset parser state
+        this->mmap_pos = start_pos;
+        this->unicode_bom_scan = saved_bom_scan;
+        this->_utf8_bom = saved_utf8_bom;
+        this->field_start = UNINITIALIZED_FIELD;
+        this->field_length = 0;
+        this->reset_data_ptr();
+
+        // Create memory map
+        const size_t remaining = this->source_size - this->mmap_pos;
+        const size_t length = std::min(remaining, chunk_size);
+        std::error_code error;
+        this->data_ptr->_data = std::make_shared<mio::basic_mmap_source<char>>(
+            mio::make_mmap_source(this->_filename, this->mmap_pos, length,
+                                  error));
+        this->mmap_pos += length;
+        if (error) throw error;
+
+        auto mmap_ptr =
+            (mio::basic_mmap_source<char>*)(this->data_ptr->_data.get());
+
+        // Create string view
+        this->data_ptr->data =
+            std::string_view(mmap_ptr->data(), mmap_ptr->length());
+
+        // Parse
+        this->current_row = CSVRow(this->data_ptr);
+        const bool is_final = (this->mmap_pos == this->source_size || no_chunk());
+        const size_t remainder = this->parse(is_final);
+
+        if (is_final) {
+            this->_eof = true;
+            this->end_feed();
+            return;
+        }
+
+        if (remainder > 0) {
+            this->mmap_pos -= (length - remainder);
+            return;
+        }
+
+        // No complete row fit in this chunk; grow the chunk and retry.
+        if (chunk_size >= remaining) {
+            this->_eof = true;
+            this->end_feed();
+            return;
+        }
+        chunk_size = (chunk_size > remaining / 2) ? remaining : chunk_size * 2;
+    }
 }
 
 
@@ -6503,18 +6653,12 @@ CSV_INLINE void CSVReader::set_col_names(
  * @see CSVReader::read_row()
 */
 CSV_INLINE bool CSVReader::read_csv(size_t bytes) {
-  // Tell read_row() to listen for CSV rows
-  this->records->notify_all();
-
   this->parser->set_output(*this->records);
   this->parser->next(bytes);
 
   if (!this->header_trimmed) {
     this->trim_header();
   }
-
-  // Tell read_row() to stop waiting
-  this->records->kill_all();
 
   return true;
 }
@@ -6537,20 +6681,11 @@ CSV_INLINE bool CSVReader::read_csv(size_t bytes) {
 CSV_INLINE bool CSVReader::read_row(CSVRow &row) {
   while (true) {
     if (this->records->empty()) {
-      if (this->records->is_waitable())
-        // Reading thread is currently active => wait for it to populate records
-        this->records->wait();
-      else if (this->parser->eof())
+      if (this->parser->eof())
         // End of file and no more records
         return false;
-      else {
-        // Reading thread is not active => start another one
-        if (this->read_csv_worker.joinable())
-          this->read_csv_worker.join();
-
-        this->read_csv_worker =
-            std::thread(&CSVReader::read_csv, this, ITERATION_CHUNK_SIZE);
-      }
+      else
+        this->read_csv(ITERATION_CHUNK_SIZE);
     } else if (this->records->front().size() != this->n_cols &&
                this->_format.variable_column_policy !=
                    VariableColumnPolicy::KEEP) {
@@ -6574,8 +6709,9 @@ CSV_INLINE bool CSVReader::read_row(CSVRow &row) {
 /** Return an iterator to the first row in the reader */
 CSV_INLINE CSVReader::iterator CSVReader::begin() {
     if (this->records->empty()) {
-        this->read_csv_worker = std::thread(&CSVReader::read_csv, this, ITERATION_CHUNK_SIZE);
-        this->read_csv_worker.join();
+        if (!this->parser->eof()) {
+            this->read_csv(ITERATION_CHUNK_SIZE);
+        }
 
         // Still empty => return end iterator
         if (this->records->empty()) return this->end();
@@ -6687,30 +6823,35 @@ CSV_INLINE std::string_view CSVRow::get_field(size_t index) const {
 
   const size_t field_index = this->fields_start + index;
   auto &field = this->data->fields[field_index];
-  auto field_str =
-      std::string_view(this->data->data).substr(this->data_start + field.start);
 
   if (field.has_double_quote) {
-    auto &value = this->data->double_quote_fields[field_index];
-    if (value.empty()) {
-      bool prev_ch_quote = false;
-      for (size_t i = 0; i < field.length; i++) {
-        if (this->data->parse_flags[field_str[i] + 128] == ParseFlags::QUOTE) {
-          if (prev_ch_quote) {
-            prev_ch_quote = false;
-            continue;
-          } else {
-            prev_ch_quote = true;
-          }
-        }
+    auto it = this->data->double_quote_fields.find(field_index);
+    if (it != this->data->double_quote_fields.end()) {
+      return std::string_view(it->second);
+    }
 
-        value += field_str[i];
+    auto field_str =
+        std::string_view(this->data->data).substr(this->data_start + field.start);
+    auto &value = this->data->double_quote_fields[field_index];
+    bool prev_ch_quote = false;
+    for (size_t i = 0; i < field.length; i++) {
+      if (this->data->parse_flags[field_str[i] + 128] == ParseFlags::QUOTE) {
+        if (prev_ch_quote) {
+          prev_ch_quote = false;
+          continue;
+        } else {
+          prev_ch_quote = true;
+        }
       }
+
+      value += field_str[i];
     }
 
     return std::string_view(value);
   }
 
+  auto field_str =
+      std::string_view(this->data->data).substr(this->data_start + field.start);
   return field_str.substr(0, field.length);
 }
 
@@ -7455,18 +7596,29 @@ CSV_INLINE CSVFileInfo get_file_info(const std::string& filename) {
 std::vector<std::vector<std::string>> CSV::ParseFile(
       const std::string &filename,
       bool include_header) {
-  assert(!include_header || !"not implemented, but it's easy!");
-
-  CSVFormat format;
-  format.variable_columns(VariableColumnPolicy::KEEP);
-  std::vector<std::vector<std::string>> ret;
-  CSVReader reader(filename, format);
-  for (auto &row : reader) {
-    std::vector<std::string> rowv;
-    for (auto &field : row) {
-      rowv.push_back(field.get<std::string>());
-    }
-    ret.emplace_back(std::move(rowv));
+  if (get_file_size(filename) == 0) {
+    return {};
   }
-  return ret;
+
+  try {
+    CSVFormat format;
+    if (include_header) {
+      format.no_header();
+    }
+    format.variable_columns(VariableColumnPolicy::KEEP);
+    std::vector<std::vector<std::string>> ret;
+    CSVReader reader(filename, format);
+    for (const CSVRow &row : reader) {
+      std::vector<std::string> rowv;
+      const size_t ncols = row.size();
+      rowv.reserve(ncols);
+      for (size_t i = 0; i < ncols; i++) {
+        rowv.emplace_back(row[i].get_sv());
+      }
+      ret.emplace_back(std::move(rowv));
+    }
+    return ret;
+  } catch (...) {
+    return {};
+  }
 }
