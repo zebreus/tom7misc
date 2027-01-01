@@ -253,11 +253,8 @@ struct PacketWriter {
   std::span<uint8_t> MutableView() { return std::span(payload); }
   uint8_t *data() { return payload.data(); }
   std::vector<uint8_t> &&Release() && { return std::move(payload); }
-  std::string ToString() {
-    std::string ret;
-    ret.resize(payload.size());
-    memcpy(ret.data(), payload.data(), payload.size());
-    return ret;
+  std::string ToString() const {
+    return std::string(payload.begin(), payload.end());
   }
 
  private:

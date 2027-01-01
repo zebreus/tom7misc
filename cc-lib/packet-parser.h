@@ -21,7 +21,9 @@
 
 // If you read past the end of a packet, the packet is in an error
 // state. Reads will continue to work without undefined behavior. You
-// should check OK() before declaring success.
+// should check OK() before declaring success. Errors are permanent
+// and an error packet does not guarantee any particular behavior, so
+// you want while (p.OK && !p.empty()), not simply an empty check.
 struct PacketParser {
   PacketParser(std::span<const uint8_t> payload) :
     original(payload), rest(payload) {
@@ -39,6 +41,9 @@ struct PacketParser {
   size_t size() const { return rest.size(); }
   size_t Size() const { return size(); }
   // Force error state.
+  // TODO: We could consider forcing rest empty in this
+  // case, which might simplify some things, but it also
+  // makes it easier for clients to forget to check OK.
   void Error() { error = true; }
 
   // These consume from the head of the packet.
@@ -199,6 +204,9 @@ struct PacketParser {
     return p;
   }
 
+  // Note that this always returns a string with len bytes,
+  // even if it exceeds the packet size (but sets the error
+  // state). So, not really intended for unbounded lengths.
   std::string String(size_t len) {
     std::string ret(len, 0);
     BytesTo(len, (uint8_t*)ret.data());
@@ -210,6 +218,7 @@ struct PacketParser {
     return String(size());
   }
 
+  // Like String, this always returns a vector of size len.
   std::vector<uint8_t> Bytes(size_t len) {
     std::vector<uint8_t> ret(len, 0);
     BytesTo(len, ret.data());

@@ -51,12 +51,12 @@ struct InlineVector {
 
   // Value semantics.
   inline InlineVector();
-  inline InlineVector(size_t n, T init = T());
+  inline explicit InlineVector(size_t n, T init = T());
   inline InlineVector(std::initializer_list<T> init);
   inline InlineVector(const InlineVector &other);
   inline InlineVector &operator=(const InlineVector &other);
-  inline InlineVector(InlineVector &&other);
-  inline InlineVector &operator=(InlineVector &&other);
+  inline InlineVector(InlineVector &&other) noexcept;
+  inline InlineVector &operator=(InlineVector &&other) noexcept;
   inline ~InlineVector();
 
   void reserve(size_t n) {
@@ -150,6 +150,16 @@ struct InlineVector {
 
   static constexpr size_t MaxInline() { return MAX_INLINE; }
 
+  // Standard typedefs to make some STL stuff compatible.
+  using value_type = T;
+  using size_type = std::size_t;
+  using difference_type = std::ptrdiff_t;
+  using pointer = T*;
+  using const_pointer = const T*;
+  using reference = T&;
+  using const_reference = const T&;
+  // TODO: Reverse iterators
+
  private:
   // Our target is to use up to one cache line.
   // Multiples of 64 should work great here, but if this
@@ -188,6 +198,12 @@ struct InlineVector {
 
   inline bool HasAlloc() const {
     return GetAllocated(SizeField());
+  }
+
+  // Must free at the same alignment.
+  inline void FreeAlloc() {
+    operator delete(u.ar.alloc, std::align_val_t{alignof(T)});
+    u.ar.alloc = nullptr;
   }
 
   static constexpr int ALLOCATED_BIT = sizeof (size_t) * 8 - 1;
@@ -229,8 +245,13 @@ struct InlineVector {
       // We always have at least this amount reserved, since
       // the small representation reserves it in place.
       DCHECK(n > MAX_INLINE);
-      // PERF: Consider realloc if we already have an alloc.
-      T *new_alloc = (T*)malloc(n * sizeof (T));
+      // PERF: Consider some form of realloc if we already have an alloc?
+      // Note: We use "new" instead of "malloc" here so that we get
+      // the correct alignment for T (e.g. SIMD) like we do for inline
+      // storage.
+      T *new_alloc = (T*)operator new(n * sizeof(T),
+                                      std::align_val_t{alignof(T)});
+
       if (current_size > 0) {
         if constexpr (VERBOSE)
           Print("Copy cur {} elts to {} from {}\n",
@@ -240,8 +261,7 @@ struct InlineVector {
       }
 
       if (HasAlloc()) {
-        free(u.ar.alloc);
-        u.ar.alloc = nullptr;
+        FreeAlloc();
       }
 
       // Now we definitely have an allocation.
@@ -323,7 +343,8 @@ auto InlineVector<T>::operator=(const InlineVector &other) -> InlineVector & {
 }
 
 template<class T>
-InlineVector<T>::InlineVector(InlineVector &&other) : InlineVector() {
+InlineVector<T>::InlineVector(InlineVector &&other) noexcept :
+  InlineVector() {
   if constexpr (std::is_trivially_copyable_v<T>) {
     // Take over the alloc, if any; either way the representation
     // is the same.
@@ -346,12 +367,12 @@ InlineVector<T>::InlineVector(InlineVector &&other) : InlineVector() {
 }
 
 template<class T>
-auto InlineVector<T>::operator=(InlineVector &&other) -> InlineVector & {
+auto InlineVector<T>::operator=(InlineVector &&other) noexcept ->
+  InlineVector & {
   if (this == &other) return *this;
 
   if (HasAlloc()) {
-    free(u.ar.alloc);
-    u.ar.alloc = nullptr;
+    FreeAlloc();
   }
 
   // As above.
@@ -375,8 +396,7 @@ auto InlineVector<T>::operator=(InlineVector &&other) -> InlineVector & {
 template<class T>
 InlineVector<T>::~InlineVector() {
   if (HasAlloc()) {
-    free(u.ar.alloc);
-    u.ar.alloc = nullptr;
+    FreeAlloc();
   }
   SizeField() = MakeSizeField(0, false);
 }
